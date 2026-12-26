@@ -27,11 +27,12 @@ export let R; try { R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, 
 let dpr = Math.min(devicePixelRatio, 2); R.setPixelRatio(dpr); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.02;
 export const X = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .5, 140); X.environment = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; X.environmentIntensity = .55;
 const sky = new T.HemisphereLight('#fff6e0', '#ffb8a0', .9), sun = new T.DirectionalLight('#fff0d0', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.normalBias = .04; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 11, bottom: -9, near: 1, far: 50 }); X.add(sky, sun, sun.target);
-// 0 sạp rau, 1 sạp thịt cá, 2 bàn sơ chế, 3 bếp
-export const AT = [0, 22, 60, 140], G = AT.map(x => { const g = new T.Group(); g.position.x = x; g.visible = false; X.add(g); return g });
+// 0 sạp rau, 1 sạp thịt cá, 2 bàn sơ chế, 3 bếp, 4 vỉa hè lúc xe phường tới
+export const AT = [0, 22, 60, 140, 180], G = AT.map(x => { const g = new T.Group(); g.position.x = x; g.visible = false; X.add(g); return g });
 export const island = (g, w, d, top, side) => g.add(mesh([[box(w, 1, d, .5), top, [0, -.5, 0]], [box(w - .3, 1.3, d - .3, .6), side, [0, -1.2, 0]]], matte, false));
 const shop = x => ({ x, y: 2.5, z: .8, e: .42, w: 7.9, h: 8.8, c: [120, 214, 226] });
-const VIEW = [shop(0), shop(22), { x: 60, y: .15, z: 0, e: -.16, w: 7.1, h: 9.4, c: [92, 195, 184] }, { x: 140, y: 2.7, z: .6, e: .46, w: 7.7, h: 7.4, c: [255, 176, 134] }];
+const VIEW = [shop(0), shop(22), { x: 60, y: .15, z: 0, e: -.16, w: 7.1, h: 9.4, c: [92, 195, 184] }, { x: 140, y: 2.7, z: .6, e: .46, w: 7.7, h: 7.4, c: [255, 176, 134] }, { x: 180, y: 1.5, z: .3, e: .62, w: 11.8, h: 9, c: [150, 212, 228] }];
+export const setSky = c => VIEW[3].c = c;
 let from = 0, W, H, dim = 0; export const eye = { ...VIEW[0], yaw: 0, pitch: 0, moving: 0 };
 export function fly(i, quick) { from = game.scene; game.scene = i; eye.yaw = eye.pitch = 0; const a = { ...eye }, b = VIEW[i]; eye.moving = 1; return tw(calm || quick ? .01 : 1, t => { for (const n of ['x', 'y', 'z', 'e', 'w', 'h']) eye[n] = a[n] + (b[n] - a[n]) * t; eye.c = a.c.map((v, j) => v + (b.c[j] - v) * t) }).then(() => { eye.moving = 0 }) }
 export const night = v => tw(.8, t => { dim = v ? t : dim * (1 - t) }); // tối trời khi đóng quán
@@ -46,7 +47,7 @@ const V = new T.Vector3();
 
 /* ---------- nhãn bám theo đồ vật, chạm và xoay ---------- */
 let marks = []; // {o: vật, p: điểm trên vật, html, cls, f: bấm}
-export function tags(list = []) { const box = $('#tags'); box.innerHTML = ''; marks = list.map(m => { const b = document.createElement('button'); b.innerHTML = m.html; b.className = m.cls || ''; b.onclick = m.f; box.append(b); return { ...m, b, p: new T.Vector3(...m.p) } }) }
+export function tags(list = []) { const box = $('#tags'); box.innerHTML = ''; marks = list.map(m => { const b = document.createElement('button'); b.innerHTML = m.html; b.className = m.cls || ''; b.onclick = m.f; if (m.label) b.setAttribute('aria-label', m.label); box.append(b); return { ...m, b, p: new T.Vector3(...m.p) } }) }
 const ray = new T.Raycaster(), P2 = new T.Vector2(); export const aim = e => { P2.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(P2, cam); return ray };
 export const touch = { down: null, move: null, up: null }; let dn = null; const cv = $('#c');
 cv.onpointerdown = e => { if (!e.isPrimary) return; try { cv.setPointerCapture(e.pointerId) } catch { } dn = { x: e.clientX, y: e.clientY, yaw: eye.yaw, pitch: eye.pitch }; if (game.scene == 2) touch.down?.(e) };

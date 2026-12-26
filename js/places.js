@@ -1,0 +1,42 @@
+// Mặt bằng: vỉa hè, quán thuê nhà, nhà hàng. Ba phông nền thay nhau sau cùng một quầy bếp.
+import * as T from 'three';
+import { ball, box, cyl, cap, ring, mesh, matte, gloss, kit, tree } from './models.js';
+
+const RED = '#e23a2e', BLUE = '#2f7fd0';
+// Bộ bàn ghế nhựa: bàn và hai ghế đẩu
+export const plasticTable = c => [[box(1.15, .1, .85, .05), c, [0, .78, 0]], [box(.95, .16, .65, .05), c, [0, .68, 0]], ...[-1, 1].flatMap(x => [-1, 1].map(z => [box(.12, .72, .12, .04), c, [x * .42, .36, z * .28], [z * -.06, 0, x * .06]]))];
+export const plasticStool = (c, x = 0, z = 0) => [[box(.44, .08, .44, .04), c, [x, .44, z]], [cyl(.06, .06, .09, 12), '#ffffff', [x, .445, z]], ...[-1, 1].flatMap(a => [-1, 1].map(b => [box(.09, .42, .09, .03), c, [x + a * .17, .21, z + b * .17], [b * -.08, 0, a * .08]]))];
+export const COLORS = [[RED, BLUE], [BLUE, RED], ['#1f9a5a', RED], [RED, '#f5b81f'], [BLUE, '#1f9a5a']];
+export const umbrella = (x, z, h = 5.4, r = 2.3) => { const p = [[cyl(.07, .07, h, 12), '#e9edf0', [x, h / 2, z]], [cyl(.42, .5, .26, 20), '#7f8790', [x, .13, z]], [ball(.1, 10), '#ffc93c', [x, h + .95, z]]]; for (let i = 0; i < 8; i++) p.push([new T.ConeGeometry(r, .95, 4, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? '#fff4e2' : RED, [x, h + .45, z]], [new T.ConeGeometry(r * .99, .94, 4, 1, false, i * Math.PI / 4, Math.PI / 4), i % 2 ? '#e9d9bd' : '#b9281d', [x, h + .44, z]]); return p };
+export const sign = (t, w = 2.4, h = 1, bg = '#ffd84d', fg = '#d92a1c') => { const c = document.createElement('canvas'), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ toneMapped: false })), draw = () => { c.width = 512; c.height = 512 * h / w | 0; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; const L = t.split('\n'), s = c.height / (L.length + .3); let f = s * .86; x.font = `800 ${f}px "Baloo 2",system-ui,sans-serif`; f *= Math.min(1, c.width * .9 / Math.max(...L.map(l => x.measureText(l).width))); x.font = `800 ${f}px "Baloo 2",system-ui,sans-serif`; L.forEach((l, i) => x.fillText(l, c.width / 2, c.height / 2 + (i - (L.length - 1) / 2) * s + f * .06)); m.material.map?.dispose(); m.material.map = new T.CanvasTexture(c); m.material.map.colorSpace = T.SRGBColorSpace; m.material.needsUpdate = true }; draw(); document.fonts?.load('800 40px "Baloo 2"', t).then(draw).catch(() => { }); return m };
+const at = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; return o };
+// Mặt tiền nhà phố cũ: tường vàng, cửa cuốn, cửa sổ lá sách, cục nóng, dây điện
+export function oldHouse(x, z, w, h, c = '#f6cf6a', door = '#9fb0b8') {
+  const p = [[box(w, h, 1, .08), c, [x, h / 2, z]], [box(w + .1, .5, 1.1, .05), '#b98a4a', [x, .25, z]], [box(w + .2, .2, 1.3, .06), '#fff1cf', [x, h * .6, z]], [box(w * .5, 2.5, .1, .04), door, [x - w * .18, 1.4, z + .52]]];
+  for (let i = 0; i < 9; i++) p.push([box(w * .5, .05, .06, .02), '#7d8f98', [x - w * .18, .35 + i * .27, z + .58]]); for (const k of [-.27, .22]) p.push([box(w * .28, 1.2, .12, .04), '#fff', [x + w * k, h * .79, z + .5]], ...[-1, 1].map(s => [box(w * .12, 1.05, .08, .02), '#2f8f7a', [x + w * k + s * w * .064, h * .79, z + .58]]));
+  p.push([box(.75, .55, .4, .06), '#e9edf0', [x + w * .33, h * .48, z + .7]], [cyl(.2, .2, .05, 20), '#8d979e', [x + w * .28, h * .48, z + .91], [1.57, 0, 0]]); return p;
+}
+export const pole = (x, z) => [[cyl(.15, .2, 8, 14), '#a7a39b', [x, 4, z]], [box(2, .14, .16, .03), '#7d6b58', [x, 7, z]], [box(1.5, .14, .16, .03), '#7d6b58', [x, 6.4, z]], [box(.5, .7, .4, .06), '#8d979e', [x + .1, 4.9, z + .25]], ...Array.from({ length: 7 }, (_, i) => [ring(5, .025, 1.5, 26), '#3b3540', [x + (i % 2 ? 3 : -3) + (i - 3) * .1, 11.2 - i * .16, z + .1], [0, 0, 3.96]]), [ring(.42, .05), '#3b3540', [x, 5.8, z + .2], [0, .2, 0]], [ring(.34, .045), '#3b3540', [x + .06, 5.78, z + .27], [0, -.2, .3]]];
+
+/* ---------- quầy bếp chung hình dáng, khác chất liệu ---------- */
+const bench = ([side, top, desk, deskTop, floor, edge]) => [[box(9, 1, 10.5, .5), floor, [0, -.5, 0]], [box(8.7, 1.3, 10.2, .6), edge, [0, -1.2, 0]], [box(8.4, 1.6, 1.3, .2), side, [0, .8, -.6]], [box(8.6, .22, 1.6, .1), top, [0, 1.65, -.6]], [box(8.4, 1.3, 2.9, .25), desk, [0, .65, 2.4]], [box(8.6, .22, 3.1, .1), deskTop, [0, 1.35, 2.4]], [box(3.2, .3, 2.5, .14), '#5b5560', [0, 1.55, 2.4]], [ring(.85, .09), '#2b1520', [0, 1.72, 2.4], [1.57, 0, 0]]];
+const lamp = (x, c) => [[cyl(.02, .02, 1, 8), '#4a2430', [x, 6.2, -2.4]], [ball(.52, 22), c, [x, 5.4, -2.4], [0, 0, 0], [1, .85, 1]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 5.84, -2.4]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 4.96, -2.4]], [cap(.05, .3), '#ffc93c', [x, 4.65, -2.4]]];
+const shelf = [[box(3, .2, .9, .08), '#c97f42', [2.2, 3.4, -3.8]], ...[0, 1, 2].flatMap(i => [[cyl(.3, .3, .62, 22), ['#f0452f', '#ffd84d', '#7b3fb0'][i], [1.3 + i * .9, 3.83, -3.75]], [cyl(.32, .32, .16, 22), '#fff4e2', [1.3 + i * .9, 4.2, -3.75]]])];
+const board = [[box(3.1, 1.75, .16, .1), '#8f5229', [-2.1, 4, -4.1]], [box(2.8, 1.45, .16, .06), '#2f5d50', [-2.1, 4, -4.03]], ...[0, 1, 2].map(i => [box(1.9 - i * .35, .11, .05, .02), i ? '#fff4e2' : '#ffd84d', [-2.3 + i * -.1, 4.4 - i * .37, -3.93]])];
+const make = {
+  0() { // vỉa hè
+    const g = new T.Group(), p = bench(['#cfd8dd', '#f3f7f9', RED, '#eef3f5', '#c9c4bb', '#8f8a82']); for (let x = 0; x < 6; x++) for (let z = 0; z < 7; z++) p.push([box(1.42, .06, 1.42, .03), (x + z) % 2 ? '#d8d2c6' : '#c8a79a', [-3.7 + x * 1.48, .01, -4.4 + z * 1.48]]); // gạch con sâu
+    p.push(...oldHouse(-2.1, -5.1, 4.4, 7), ...oldHouse(2.6, -5.1, 4.6, 6.2, '#8fd0c0', '#c98a6a'), ...pole(-3.7, -3.6), ...[-3.5, 3.5].flatMap(x => [[ring(.42, .12, 7, 24), '#2b2830', [x, .3, 3.95]], [cyl(.12, .12, .2, 14), '#cfd8dd', [x, .3, 3.95], [1.57, 0, 0]]])); g.add(mesh(p), mesh(umbrella(2.9, -3, 4.9, 1.9)));
+    g.add(at(sign('CƠM ĐẦU HẺM', 3.4, .8), -1.6, 4.75, -4.4), at(sign('KHOAN CẮT\nBÊ TÔNG', 1.25, .62, '#f6cf6a', '#4c6fb5'), -.55, 2.1, -4.57)); const sets = COLORS.slice(0, 2).map(([a, b], i) => { const s = mesh([...plasticTable(a), ...plasticStool(b, -.85, .1), ...plasticStool(b, .85, .1)]); s.position.set(i ? 3.1 : -2.75, 0, i ? -2.7 : -2.6); s.scale.setScalar(1.25); g.add(s); return s }); g.userData.sets = n => sets.forEach((s, i) => s.visible = n > i); return g;
+  },
+  1() { // quán thuê nhà
+    const g = new T.Group(); g.add(mesh([...bench(['#e0854a', '#ffc77d', '#48b3a9', '#fff4e2', '#ffd9a0', '#d98b56']), [box(8.6, 6.4, .5, .25), '#7fd0c7', [0, 3.2, -4.4]], [box(8.7, 1.5, .6, .2), '#fff4e2', [0, .75, -4.35]], ...Array.from({ length: 9 }, (_, i) => [box(.86, .5, .1, .05), i % 2 ? '#fff' : '#f0452f', [-3.8 + i * .95, 5.9, -4.05]]), ...board, ...shelf, ...lamp(-3.2, '#f0452f'), ...lamp(3.2, '#f0452f')])); return fit(g);
+  },
+  2() { // nhà hàng
+    const g = new T.Group(), gold = '#ffc64a', p = [...bench(['#7a2f3a', '#f2c46b', '#7a2f3a', '#fff6e6', '#b96f45', '#7d4327']), [box(8.8, 7, .5, .2), '#a83a45', [0, 3.5, -4.4]], [box(8.9, 1.7, .6, .1), '#6b2430', [0, .85, -4.35]], [box(8.9, .14, .7, .05), gold, [0, 1.75, -4.33]], [box(8.9, .3, .7, .08), gold, [0, 6.85, -4.33]], ...shelf.map(a => [a[0], a[1] == '#c97f42' ? gold : a[1], a[2]])];
+    for (const x of [-4.1, 4.1]) p.push([cyl(.26, .26, 6.6, 20), '#f6e3bd', [x, 3.4, -4]], [box(.8, .3, .8, .08), gold, [x, 6.6, -4]], [box(.8, .3, .8, .08), gold, [x, .2, -4]]); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; p.push([ball(.13, 12), '#fff6cf', [Math.cos(a) * 1.15, 5.9, -2.4 + Math.sin(a) * .7]], [cap(.03, .3), gold, [Math.cos(a) * 1.15, 6.15, -2.4 + Math.sin(a) * .7]]) } p.push([ring(1.15, .05, 7, 36), gold, [0, 6.3, -2.4], [1.57, 0, 0], [1, .61, 1]], [cyl(.03, .03, 1.2, 8), gold, [0, 6.9, -2.4]], ...lamp(-3.1, gold), ...lamp(3.1, gold)); g.add(mesh(p)); g.add(at(sign('ĐẦU HẺM', 2.9, .95, '#6b2430', '#ffd66b'), -1.25, 4.75, -4.1)); return fit(g);
+  },
+};
+function fit(g) { kit().then(put => g.add(put('fridge_A_decorated', [-3.35, .02, -3.2], 1.45), put('oven', [3.3, .02, -3.2], 1.25), put('pot_A_stew', [3.3, 2.55, -3.2], 1.1), put('jar_A_medium', [-3.7, 1.76, -.7], 1.1), put('jar_B_medium', [-3, 1.76, -.8], 1.1))).catch(() => { }); return g }
+const done = {}; export function setPlace(root, tier, sets) { const n = Math.min(2, tier); for (const i in done) done[i].visible = i == n; if (!done[n]) root.add(done[n] = make[n]()); done[n].userData.sets?.(sets) }
+export const SKY = [[150, 212, 228], [255, 176, 134], [226, 150, 120]];

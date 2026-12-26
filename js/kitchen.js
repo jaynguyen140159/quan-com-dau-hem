@@ -1,14 +1,10 @@
 // Bếp: bày tô nguyên liệu, nấu theo từng cách, bày ra đĩa cho khách.
 import * as T from 'three';
-import { ball, box, cyl, cap, ring, lathe, bake, mesh, matte, gloss, metal, raw, piece, pile, person, kit } from './models.js';
+import { ball, box, cyl, cap, ring, lathe, bake, mesh, matte, gloss, metal, raw, piece, pile, person } from './models.js';
 import { DISH, STEPS, FOOD, GUESTS } from './data.js';
 import { G, tw, wait, back, rnd, ticks, island, calm, eye, game, snd, pop } from './core.js';
 
-const g = G[3], TAU = Math.PI * 2; island(g, 9, 10.5, '#ffd9a0', '#d98b56');
-g.add(mesh([[box(8.6, 6.4, .5, .25), '#7fd0c7', [0, 3.2, -4.4]], [box(8.7, 1.5, .6, .2), '#fff4e2', [0, .75, -4.35]], ...Array.from({ length: 9 }, (_, i) => [box(.86, .5, .1, .05), i % 2 ? '#fff' : '#f0452f', [-3.8 + i * .95, 5.9, -4.05]]), [box(3.1, 1.75, .16, .1), '#8f5229', [-2.1, 4, -4.1]], [box(2.8, 1.45, .16, .06), '#2f5d50', [-2.1, 4, -4.03]], ...[0, 1, 2].map(i => [box(1.9 - i * .35, .11, .05, .02), i ? '#fff4e2' : '#ffd84d', [-2.3 + i * -.1, 4.4 - i * .37, -3.93]]), [box(3, .2, .9, .08), '#c97f42', [2.2, 3.4, -3.8]], ...[0, 1, 2].flatMap(i => [[cyl(.3, .3, .62, 22), ['#f0452f', '#ffd84d', '#7b3fb0'][i], [1.3 + i * .9, 3.83, -3.75]], [cyl(.32, .32, .16, 22), '#fff4e2', [1.3 + i * .9, 4.2, -3.75]]]),
-...[-3.2, 3.2].flatMap(x => [[cyl(.02, .02, 1, 8), '#4a2430', [x, 6.2, -2.4]], [ball(.52, 22), '#f0452f', [x, 5.4, -2.4], [0, 0, 0], [1, .85, 1]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 5.84, -2.4]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 4.96, -2.4]], [cap(.05, .3), '#ffc93c', [x, 4.65, -2.4]]]),
-[box(8.4, 1.6, 1.3, .2), '#e0854a', [0, .8, -.6]], [box(8.6, .22, 1.6, .1), '#ffc77d', [0, 1.65, -.6]], [box(8.4, 1.3, 2.9, .25), '#48b3a9', [0, .65, 2.4]], [box(8.6, .22, 3.1, .1), '#fff4e2', [0, 1.35, 2.4]], [box(3.2, .3, 2.5, .14), '#5b5560', [0, 1.55, 2.4]], [ring(.85, .09), '#2b1520', [0, 1.72, 2.4], [1.57, 0, 0]]]));
-kit().then(put => g.add(put('fridge_A_decorated', [-3.35, .02, -3.2], 1.45), put('oven', [3.3, .02, -3.2], 1.25), put('pot_A_stew', [3.3, 2.55, -3.2], 1.1), put('jar_A_medium', [-3.7, 1.76, -.7], 1.1), put('jar_B_medium', [-3, 1.76, -.8], 1.1))).catch(() => { });
+const g = G[3], TAU = Math.PI * 2;
 
 /* ---------- dụng cụ nấu ---------- */
 const steel = metal.clone(); steel.side = T.DoubleSide; const ves = new T.Group(); ves.position.set(0, 1.7, 2.4); g.add(ves);
@@ -91,13 +87,15 @@ export async function callGuest(i, more) {
   seat.party = 0; leave(seat.now); let p = seat.next; if (p?.userData.i != i) { leave(p); p = invite(i); p.position.set(...WAIT) } seat.now = p; seat.next = null; const a = p.position.clone(), s = p.scale.x, b = new T.Vector3(...SIT); snd.play('bell');
   if (more) { const n = seat.next = invite(i + 1); n.position.set(...WAIT); tw(.6, t => n.scale.setScalar(.8 * t + .001)) } await tw(.7, t => { p.position.lerpVectors(a, b, t); p.position.y += Math.abs(Math.sin(t * Math.PI * 2)) * .25; p.scale.setScalar(s + (1.02 - s) * t) });
 }
+// Nhân viên đứng phụ trong quán
+let crew = null; export function setCrew(on) { if (on && !crew) { crew = person({ vrm: 'nu', dye: '#fff3d6', pic: 'b3' }); crew.position.set(-1.6, 1.62, -2.75); crew.scale.setScalar(.82); g.add(crew) } if (crew) crew.visible = !!on }
 export const clearGuests = () => { leave(seat.now); leave(seat.next); seat.now = seat.next = null };
 
 const C0 = new T.Color('#fff'), C1 = new T.Color('#ffcf8e'), C2 = new T.Color('#4a2c1e'), v = new T.Vector3();
 ticks.push((dt, t) => {
   if (game.scene != 3) return; const b = calm ? 0 : Math.sin(t * 2.4);
   for (const p of [seat.now, seat.next]) if (p) { p.userData.tick(t + p.userData.off, b * .045, eye.yaw); if (p == seat.now && seat.party && !calm) p.position.y = SIT[1] + Math.abs(Math.sin(t * 6)) * .14 }
-  const how = DISH[cook.d]?.how, s = stepOf(); if (!how) return;
+  if (crew?.visible) crew.userData.tick(t + 1.7, b * .04, eye.yaw); const how = DISH[cook.d]?.how, s = stepOf(); if (!how) return;
   if (cook.run && !cook.hold) { cook.pos += dt * s[2] * cook.dir * cook.slow; if (cook.pos >= 100) { cook.pos = 100; if (s[1] == 'lac') cook.dir = -1 } if (cook.pos <= 0) { cook.pos = 0; cook.dir = 1 } }
   if (cook.step >= 0) { const n = STEPS[how].length, e = s?.[1] == 'len' ? cook.pos / ((cook.zone[0] + cook.zone[1]) / 2) : 0; if (!done && cook.run) { const w = cook.step == n - 1 ? .5 + e * .5 : e * .5; if (how != 'nau') hot.color.copy(C0).lerp(C1, Math.min(1, w)).lerp(C2, Math.max(0, Math.min(1, (w - 1.1) / .35))) } }
   const on = fire.visible; if (on) fire.children.forEach((m, i) => m.scale.set(1, .8 + Math.sin(t * 18 + i * 2) * .3, 1)); if (bump > 0) bump = Math.max(0, bump - dt * 1.4); if (swirl > 0) swirl = Math.max(0, swirl - dt * 1.25);
