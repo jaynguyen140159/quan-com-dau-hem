@@ -1,0 +1,106 @@
+// Bếp: bày tô nguyên liệu, nấu theo từng cách, bày ra đĩa cho khách.
+import * as T from 'three';
+import { ball, box, cyl, cap, ring, lathe, bake, mesh, matte, gloss, metal, raw, piece, pile, person, kit } from './models.js';
+import { DISH, STEPS, FOOD, GUESTS } from './data.js';
+import { G, tw, wait, back, rnd, ticks, island, calm, eye, game, snd, pop } from './core.js';
+
+const g = G[3], TAU = Math.PI * 2; island(g, 9, 10.5, '#ffd9a0', '#d98b56');
+g.add(mesh([[box(8.6, 6.4, .5, .25), '#7fd0c7', [0, 3.2, -4.4]], [box(8.7, 1.5, .6, .2), '#fff4e2', [0, .75, -4.35]], ...Array.from({ length: 9 }, (_, i) => [box(.86, .5, .1, .05), i % 2 ? '#fff' : '#f0452f', [-3.8 + i * .95, 5.9, -4.05]]), [box(3.1, 1.75, .16, .1), '#8f5229', [-2.1, 4, -4.1]], [box(2.8, 1.45, .16, .06), '#2f5d50', [-2.1, 4, -4.03]], ...[0, 1, 2].map(i => [box(1.9 - i * .35, .11, .05, .02), i ? '#fff4e2' : '#ffd84d', [-2.3 + i * -.1, 4.4 - i * .37, -3.93]]), [box(3, .2, .9, .08), '#c97f42', [2.2, 3.4, -3.8]], ...[0, 1, 2].flatMap(i => [[cyl(.3, .3, .62, 22), ['#f0452f', '#ffd84d', '#7b3fb0'][i], [1.3 + i * .9, 3.83, -3.75]], [cyl(.32, .32, .16, 22), '#fff4e2', [1.3 + i * .9, 4.2, -3.75]]]),
+...[-3.2, 3.2].flatMap(x => [[cyl(.02, .02, 1, 8), '#4a2430', [x, 6.2, -2.4]], [ball(.52, 22), '#f0452f', [x, 5.4, -2.4], [0, 0, 0], [1, .85, 1]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 5.84, -2.4]], [cyl(.24, .24, .16, 18), '#ffc93c', [x, 4.96, -2.4]], [cap(.05, .3), '#ffc93c', [x, 4.65, -2.4]]]),
+[box(8.4, 1.6, 1.3, .2), '#e0854a', [0, .8, -.6]], [box(8.6, .22, 1.6, .1), '#ffc77d', [0, 1.65, -.6]], [box(8.4, 1.3, 2.9, .25), '#48b3a9', [0, .65, 2.4]], [box(8.6, .22, 3.1, .1), '#fff4e2', [0, 1.35, 2.4]], [box(3.2, .3, 2.5, .14), '#5b5560', [0, 1.55, 2.4]], [ring(.85, .09), '#2b1520', [0, 1.72, 2.4], [1.57, 0, 0]]]));
+kit().then(put => g.add(put('fridge_A_decorated', [-3.35, .02, -3.2], 1.45), put('oven', [3.3, .02, -3.2], 1.25), put('pot_A_stew', [3.3, 2.55, -3.2], 1.1), put('jar_A_medium', [-3.7, 1.76, -.7], 1.1), put('jar_B_medium', [-3, 1.76, -.8], 1.1))).catch(() => { });
+
+/* ---------- dụng cụ nấu ---------- */
+const steel = metal.clone(); steel.side = T.DoubleSide; const ves = new T.Group(); ves.position.set(0, 1.7, 2.4); g.add(ves);
+const discG = new T.CylinderGeometry(1, 1, .03, 44), soupM = new T.MeshPhysicalMaterial({ color: '#d99a4e', transparent: true, opacity: .88, roughness: .12, clearcoat: .8 }), coalM = new T.MeshBasicMaterial({ color: '#ff7a2e', toneMapped: false });
+const TOOL = {
+  xao() { const o = new T.Group(); o.add(mesh([[lathe([[0, 0], [.6, .04], [1.05, .3], [1.32, .68], [1.38, .7], [1.28, .74], [1, .4], [.58, .14], [0, .1]]), '#4b4a55', [0, .15, 0]], [cap(.12, .9), '#4b4a55', [1.9, .9, 0], [0, 0, -1.4]]], steel), mesh([[cap(.16, .7), '#8f5229', [2.25, .97, 0], [0, 0, -1.4]]])); o.rotation.y = -1.15; return o },
+  nuong() { const o = new T.Group(); o.add(mesh([[box(3, .16, 1.9, .08), '#3d3a44', [0, .1, 0]], ...[-1, 1].flatMap(s => [[box(3, .55, .14, .06), '#d8432f', [0, .34, s * .9]], [box(.14, .55, 1.9, .06), '#d8432f', [s * 1.45, .34, 0]], [cap(.07, .7), '#8f5229', [s * 1.72, .42, 0], [1.57, 0, 0]]])]), mesh([...Array.from({ length: 11 }, (_, i) => [cyl(.035, .035, 1.75, 8), '#b9bac4', [-1.3 + i * .26, .62, 0], [1.57, 0, 0]]), ...[-.6, .6].map(z => [cyl(.035, .035, 2.8, 8), '#b9bac4', [0, .59, z], [0, 0, 1.57]])], metal)); const c = new T.Mesh(pile(ball(.17, 8), Array.from({ length: 34 }, (_, i) => [[-1.25 + (i % 9) * .31, .26, -.65 + (i / 9 | 0) * .43]])), coalM); o.add(c); return o },
+  nau() { const o = new T.Group(); o.add(mesh([[lathe([[0, .03], [1.12, .03], [1.25, .14], [1.27, .92], [1.34, .97], [1.33, 1.02], [1.2, 1], [1.17, .16], [0, .1]]), '#e8573f'], ...[-1, 1].map(s => [ring(.24, .07, Math.PI), '#ffc93c', [s * 1.3, .72, 0], [0, 0, -s * 1.57]])], steel)); const s = new T.Mesh(discG, soupM); s.scale.set(1.17, 1, 1.17); s.position.y = .7; o.add(s); o.userData.soup = s; return o },
+  chien() { const o = new T.Group(); o.add(mesh([[lathe([[0, .1], [1.25, .1], [1.52, .32], [1.57, .34], [1.46, .36], [1.2, .17], [0, .16]]), '#4b4a55'], [cap(.11, .8), '#4b4a55', [2, .46, 0], [0, 0, -1.45]]], steel), mesh([[cap(.15, .8), '#8f5229', [2.45, .5, 0], [0, 0, -1.45]]])); o.rotation.y = -1.15; return o },
+};
+const tools = {}, FLOOR = { xao: .4, nuong: .74, nau: .74, chien: .24 };
+const fire = new T.Group(), fg = bake([[lathe([[0, -.1], [.12, 0], [.13, .1], [.05, .28], [0, .36]]), '#ff8a1f'], [lathe([[0, 0], [.07, .04], [.03, .2], [0, .24]]), '#ffe066', [0, 0, .07]]]), fm = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); for (let i = 0; i < 12; i++) { const m = new T.Mesh(fg, fm), a = i / 12 * TAU; m.position.set(Math.cos(a) * .95, 1.8, 2.4 + Math.sin(a) * .95); fire.add(m) } fire.visible = false; g.add(fire);
+const steam = Array.from({ length: 9 }, (_, i) => { const m = new T.Mesh(ball(.22, 12), new T.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false })); m.userData.o = i / 9; g.add(m); return m });
+
+/* ---------- công thức bày: [nơi thả: v nồi / d đĩa, miếng, số lượng, cỡ, tâm đĩa x z, bán kính, độ cao, độ vồng] ---------- */
+const PUT = {
+  comchien: { gao: ['v', 'com', 130, 1.12, 0, 0, .78, .13, .62], trung: ['v', 'trung', 13, 1, 0, 0, .74, .2, .6], tom: ['v', 'tom', 7, .5, 0, 0, .62, .3, .55], hanh: ['v', 'hanh', 24, 1, 0, 0, .76, .24, .6] },
+  comtam: { gao: ['d', 'com', 170, 1.1, -.36, -.12, .56, .12, .5], thit: ['v', 'suon', 2, .92, .5, .1, .2, .24, .12], trung: ['d', 'opla', 1, .85, -.4, .12, 0, .6, 0], cachua: ['d', 'lat', 4, .85, .12, .78, .42, .2, 0] },
+  buncha: { bun: ['d', 'soi', 14, 1, -.22, 0, .52, .5, .2], thit: ['v', 'cha', 6, .95, .4, .22, .4, .7, .08], rau: ['d', 'la', 6, .95, .22, -.55, .45, .66, 0], hanh: ['d', 'hanh', 14, .95, -.2, .15, .5, .76, .1] },
+  pho: { bun: ['d', 'soi', 13, 1.1, 0, 0, .58, .46, .1], bo: ['v', 'bo', 7, .95, -.12, .1, .52, .66, .06], hanh: ['d', 'hanh', 22, .95, 0, 0, .78, .68, .05], gia: ['d', 'gia', 10, .9, .42, -.3, .36, .66, .08] },
+  banhxeo: { gao: ['v', 'bot', 1, 1, 0, 0, 0, .2, 0], tom: ['v', 'tom', 5, .48, 0, .16, 0, .34, 0], gia: ['v', 'gia', 12, .95, 0, .1, 0, .3, 0], rau: ['d', 'la', 7, .95, 0, .72, .5, .16, .06] },
+  canhchua: { ca: ['v', 'ca', 4, .95, 0, 0, .52, .6, .04], thom: ['v', 'thom', 6, .95, 0, 0, .74, .64, .02], cachua: ['v', 'mui', 6, .9, 0, 0, .66, .64, .02], gia: ['d', 'gia', 12, .95, 0, 0, .72, .7, .04] },
+};
+const SOUP = { pho: '#c98a45', canhchua: '#e8853a' }, BOWL = { buncha: 1, pho: 1, canhchua: 1 }, HUE = ['#4aa3df', '#ffc93c', '#ff7fa5', '#58b947'], SPOT = [[-2.6, 1.75], [-2.6, 3.4], [2.6, 1.75], [2.6, 3.4]];
+const spiral = (i, n, r, off = 0) => { const q = n < 2 ? 0 : Math.sqrt((i + .5) / n) * r, a = i * 2.4 + off; return [Math.cos(a) * q, Math.sin(a) * q, r ? q / r : 0] };
+const bowlG = lathe([[0, 0], [.42, 0], [.75, .42], [.8, .46], [.7, .47], [.38, .1], [0, .1]]);
+const plateG = bake([[lathe([[0, 0], [.7, .02], [1.2, .22], [1.24, .25], [1.16, .27], [.66, .08], [0, .08]]), '#fff'], [ring(1.1, .035, 7, 40), '#4aa3df', [0, .245, 0], [1.57, 0, 0]]]), toG = bake([[lathe([[0, 0], [.5, 0], [.62, .1], [1.14, .68], [1.19, .72], [1.1, .74], [.6, .2], [0, .16]]), '#fff'], [ring(1.02, .03, 7, 44), '#3f7fc9', [0, .54, 0], [1.57, 0, 0]], [ring(.9, .02, 7, 44), '#3f7fc9', [0, .42, 0], [1.57, 0, 0]]]);
+const batterG = bake([[new T.CylinderGeometry(1.2, 1.22, .06, 48), '#ffcf3f'], ...Array.from({ length: 26 }, (_, i) => { const [x, z] = spiral(i, 26, 1.1); return [ball(.05, 8), '#ffe48a', [x, .03, z], [0, 0, 0], [1, .4, 1]] })]);
+const foldG = bake([[new T.CylinderGeometry(1.02, 1.06, .1, 40, 1, false, Math.PI / 2, Math.PI), '#f7b52c', [0, .06, 0]], [new T.CylinderGeometry(.98, 1.04, .1, 40, 1, false, Math.PI / 2, Math.PI), '#ffc93c', [0, .3, .02], [.1, 0, 0]], [ring(1, .06, Math.PI, 30), '#e8962a', [0, .18, 0], [-1.57, 0, 0]], ...Array.from({ length: 12 }, (_, i) => [ball(.05, 8), '#e08a24', [Math.cos(.3 + i * .23) * .75, .37 - (i % 3) * .01, -.12 - Math.sin(.3 + i * .23) * .6], [0, 0, 0], [1.4, .3, 1]])]);
+
+export const cook = { d: null, bowls: [], step: -1, pos: 0, dir: 1, zone: [0, 0], run: 0, score: [], easy: 0, slow: 1, change: () => { }, hold: 0 };
+let stuff = [], plate = null, plateSoup = null, tool = null, batter = null, done = 0, landed = 0, bump = 0, swirl = 0; const hot = gloss.clone();
+const heaps = {}, mine = m => { m.castShadow = m.receiveShadow = true; return m };
+
+export function setDish(d) {
+  const D = DISH[d]; cook.bowls.forEach(b => g.remove(b)); stuff.forEach(m => m.removeFromParent()); if (plate) { g.remove(plate); plate.children.forEach(m => m.userData.tmp && m.geometry.dispose()) } batter?.removeFromParent(); batter = plateSoup = null; stuff = []; fire.visible = false; done = landed = 0; hot.color.set('#fff'); Object.assign(cook, { d, step: -1, pos: 0, run: 0, score: [], left: D.need.length });
+  if (tool) ves.remove(tool); tool = tools[D.how] ||= TOOL[D.how](); tool.position.set(0, 0, 0); ves.add(tool); if (SOUP[d]) soupM.color.set(SOUP[d]);
+  plate = new T.Group(); plate.position.set(0, 1.78, -.38); plate.add(mine(new T.Mesh(BOWL[d] ? toG : plateG, gloss))); g.add(plate);
+  cook.bowls = D.need.map((id, i) => { const b = new T.Group(), f = mine(new T.Mesh(heaps[id] ||= pile(raw(id), [0, 1, 2, 3].map(i => [[i == 3 ? 0 : Math.cos(i * 2.1) * .3, i == 3 ? .74 : .5, i == 3 ? 0 : Math.sin(i * 2.1) * .3], [id == 'hanh' || id == 'gia' ? -1.1 : -.5, i, .3], .56])), gloss)); b.position.set(SPOT[i][0], 1.46, SPOT[i][1]); b.add(mesh([[bowlG, HUE[i]]], gloss), f); b.userData = { id, f }; g.add(b); return b });
+}
+export async function drop(b) {
+  const { id, f } = b.userData; if (b.userData.used || cook.step >= 0) return; if (cook.d == 'banhxeo' && id != 'gao' && !batter && PUT.banhxeo[id][0] == 'v') return 'Đổ bột gạo vào chảo trước đã';
+  b.userData.used = 1; cook.left--; f.visible = false; snd.play('tap'); const [where, pc, n, sc, cx, cz, R, y, dome] = PUT[cook.d][id], how = DISH[cook.d].how; cook.change();
+  if (pc == 'bot') { batter = mine(new T.Mesh(batterG, hot)); batter.position.y = .2; tool.add(batter); snd.hiss(.7, .08); await tw(.6, t => batter.scale.set(.1 + t * .9, 1, .1 + t * .9)); return ready() }
+  const spots = Array.from({ length: n }, (_, i) => { const [x, z, q] = spiral(i, n, R, cx * 3 + y * 5); return [[cx + x, y + (1 - q * q) * dome + rnd(0, .02), cz + z], pc == 'tom' ? [-1.2, 0, i * 1.7] : pc == 'com' ? [rnd(0, 6), rnd(0, 6), rnd(0, 6)] : pc == 'suon' ? [.12, .5 + i * .5, .1] : pc == 'opla' ? [.18, 0, .1] : pc == 'lat' ? [.5, i, 0] : [rnd(-.2, .2), rnd(0, 6), rnd(-.2, .2)], sc] });
+  if (cook.d == 'banhxeo' && where == 'v') spots.forEach((s, i) => { s[0] = [-.72 + 1.44 * (i + .5) / n, y + (i % 2) * .04, cz + (i % 3) * .04] });
+  const from = b.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, .5, 0));
+  if (where == 'd') { const m = mine(new T.Mesh(pile(piece(pc), spots), gloss)); m.userData.tmp = 1; plate.add(m); const o = plate.worldToLocal(from.clone()); await tw(.55, t => { m.position.set(o.x * (1 - t), o.y * (1 - t) + Math.sin(t * Math.PI) * 1.6, o.z * (1 - t)); m.scale.setScalar(.35 + .65 * t) }); snd.note(420, .09, .05); return ready() }
+  const o = tool.worldToLocal(from.clone()), fl = FLOOR[how]; snd.hiss(.5, .07);
+  await Promise.all(spots.map((s, i) => {
+    const m = mine(new T.Mesh(piece(pc), hot)); if (pc == 'com') m.castShadow = false; let p; if (how == 'xao') { const [x, z, q] = spiral(i, n, .86, y * 7); p = [x, fl + (1 - q) * .3 + q * q * .2 + (pc == 'com' ? rnd(-.05, .05) : .12), z] } else if (how == 'nuong') p = n == 2 ? [i ? .62 : -.62, fl, 0] : [(i % 3 - 1) * .8, fl, (i / 3 | 0) * .75 - .37]; else { const [x, z] = spiral(i, n, how == 'nau' ? .9 : .85, y * 9); p = [x, fl + (how == 'nau' ? 0 : .06), z] }
+    m.scale.setScalar(sc * (how == 'nuong' ? 1.12 : 1)); m.rotation.set(...(how == 'nuong' ? [0, n == 2 ? .2 : i, 0] : s[1])); m.userData = { h: p, f: s, r: rnd(0, 6), sp: rnd(.7, 1.3), rot: m.rotation.clone() }; m.visible = false; tool.add(m); stuff.push(m); const e = rnd(0, .25), H = rnd(.9, 1.8);
+    return tw(.7, t => { t = Math.max(0, (t - e) / (1 - e)); m.visible = t > 0; m.position.set(o.x + (p[0] - o.x) * t, o.y + (p[1] - o.y) * t + Math.sin(t * Math.PI) * H, o.z + (p[2] - o.z) * t) });
+  })); return ready();
+}
+function ready() { if (++landed == cook.bowls.length) next(0); else cook.change() }
+export const stepOf = () => STEPS[DISH[cook.d]?.how]?.[cook.step];
+function next(i) { cook.step = i; const s = stepOf(); cook.pos = 0; cook.dir = 1; cook.zone = [s[3][0] - cook.easy, s[3][1] + cook.easy * .6]; cook.run = 1; fire.visible = true; cook.change() }
+// Bấm nút: chấm điểm bước này rồi sang bước sau. Trả về điểm khi nấu xong.
+export async function act() {
+  if (!cook.run) return null; const [a, z] = cook.zone, p = cook.pos, off = p < a ? a - p : p > z ? p - z : 0, q = Math.max(0, 1 - off / 34), how = DISH[cook.d].how, last = cook.step == STEPS[how].length - 1; cook.run = 0; cook.score.push(q); pop(q == 1 ? 'Chuẩn vị!' : q > .7 ? 'Tạm được' : p < a ? 'Hơi vội' : 'Quá tay'); snd.play(q == 1 ? 'good' : q > .7 ? 'tap' : 'no'); snd.hiss(.4, .08); cook.change();
+  if (!last) {
+    if (how == 'nuong') await tw(.6, t => stuff.forEach(m => { m.position.y = m.userData.h[1] + Math.sin(t * Math.PI) * .9; m.rotation.z = t * TAU })); else if (how == 'xao') { bump = 1; await wait(.7) } else if (how == 'chien') { swirl = 1; await wait(.8) } else { const c = new T.Mesh(ball(.12, 10), new T.MeshStandardMaterial({ color: cook.step ? '#fff' : '#8a4a22', roughness: .3 })); tool.add(c); await tw(.5, t => c.position.set(0, 2.2 - t * 1.5, 0)); tool.remove(c); snd.note(500, .1, .05) }
+    next(cook.step + 1); return null;
+  }
+  fire.visible = false; await serve(); return cook.score.reduce((a, b) => a + b, 0) / cook.score.length;
+}
+async function serve() {
+  const d = cook.d; tool.updateWorldMatrix(true, false); if (batter) { snd.hiss(.4, .1, 2400); const fold = mine(new T.Mesh(foldG, hot)); plate.add(fold); fold.visible = false; const b = batter; await tw(.35, t => b.scale.set(1, 1 + t * 3, 1 - t * .5)); tool.remove(b); batter = null; fold.visible = true; const o = plate.worldToLocal(ves.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, .5, 0))); stuff.push(fold); fold.userData = { h: [o.x, o.y, o.z], f: [[0, .12, -.05], [0, 0, 0], .98], own: 1 }; fold.position.copy(o) }
+  if (SOUP[d]) { plateSoup = new T.Mesh(discG, soupM); plateSoup.scale.set(.3, 1, .3); plateSoup.position.y = .3; plate.add(plateSoup); snd.hiss(.8, .08, 900); tw(.8, t => { plateSoup.position.y = .3 + t * .31; plateSoup.scale.set(.6 + t * .46, 1, .6 + t * .46) }) }
+  await Promise.all(stuff.map(m => { const w = m.getWorldPosition(new T.Vector3()); if (!m.userData.own) plate.attach(m); const a = m.position.clone(), r = m.rotation.clone(), s = m.scale.x, [p, q, e] = m.userData.f, b = new T.Vector3(...p); return tw(rnd(.5, .8), t => { m.position.lerpVectors(a, b, t); m.position.y += Math.sin(t * Math.PI) * 1.5; m.rotation.set(r.x + (q[0] - r.x) * t, r.y + (q[1] - r.y) * t, r.z + (q[2] - r.z) * t); m.scale.setScalar(s + (e - s) * t) }) }));
+  if (!BOWL[d]) { const x = mesh([[ball(.16, 10), '#58b947', [.86, .3, .5], [0, .5, 0], [1.3, .3, .8]], [ball(.16, 10), '#2f8f3e', [1, .3, .2], [0, 1.4, 0], [1.3, .3, .8]], [ball(.15, 12), '#f0452f', [.95, .33, .36], [0, 0, 0], [1, .7, 1]]], gloss); plate.add(x); tw(.35, t => x.scale.setScalar(t + .01), back) } done = 1; snd.play('bell');
+}
+
+/* ---------- khách: chỉ giữ người đang ăn và người đợi kế ---------- */
+export const seat = { now: null, next: null, party: 0 }; const WAIT = [1.85, 1.5, -2.9], SIT = [0, 1.85, -2.05];
+const invite = i => { const p = person(GUESTS[i % GUESTS.length]); p.userData.i = i; p.userData.off = rnd(0, 4); p.scale.setScalar(.01); g.add(p); return p };
+const leave = p => { if (!p) return; tw(.35, t => p.scale.setScalar(1.02 * (1 - t) + .001)).then(() => { g.remove(p); p.userData.free() }) };
+export async function callGuest(i, more) {
+  seat.party = 0; leave(seat.now); let p = seat.next; if (p?.userData.i != i) { leave(p); p = invite(i); p.position.set(...WAIT) } seat.now = p; seat.next = null; const a = p.position.clone(), s = p.scale.x, b = new T.Vector3(...SIT); snd.play('bell');
+  if (more) { const n = seat.next = invite(i + 1); n.position.set(...WAIT); tw(.6, t => n.scale.setScalar(.8 * t + .001)) } await tw(.7, t => { p.position.lerpVectors(a, b, t); p.position.y += Math.abs(Math.sin(t * Math.PI * 2)) * .25; p.scale.setScalar(s + (1.02 - s) * t) });
+}
+export const clearGuests = () => { leave(seat.now); leave(seat.next); seat.now = seat.next = null };
+
+const C0 = new T.Color('#fff'), C1 = new T.Color('#ffcf8e'), C2 = new T.Color('#4a2c1e'), v = new T.Vector3();
+ticks.push((dt, t) => {
+  if (game.scene != 3) return; const b = calm ? 0 : Math.sin(t * 2.4);
+  for (const p of [seat.now, seat.next]) if (p) { p.userData.tick(t + p.userData.off, b * .045, eye.yaw); if (p == seat.now && seat.party && !calm) p.position.y = SIT[1] + Math.abs(Math.sin(t * 6)) * .14 }
+  const how = DISH[cook.d]?.how, s = stepOf(); if (!how) return;
+  if (cook.run && !cook.hold) { cook.pos += dt * s[2] * cook.dir * cook.slow; if (cook.pos >= 100) { cook.pos = 100; if (s[1] == 'lac') cook.dir = -1 } if (cook.pos <= 0) { cook.pos = 0; cook.dir = 1 } }
+  if (cook.step >= 0) { const n = STEPS[how].length, e = s?.[1] == 'len' ? cook.pos / ((cook.zone[0] + cook.zone[1]) / 2) : 0; if (!done && cook.run) { const w = cook.step == n - 1 ? .5 + e * .5 : e * .5; if (how != 'nau') hot.color.copy(C0).lerp(C1, Math.min(1, w)).lerp(C2, Math.max(0, Math.min(1, (w - 1.1) / .35))) } }
+  const on = fire.visible; if (on) fire.children.forEach((m, i) => m.scale.set(1, .8 + Math.sin(t * 18 + i * 2) * .3, 1)); if (bump > 0) bump = Math.max(0, bump - dt * 1.4); if (swirl > 0) swirl = Math.max(0, swirl - dt * 1.25);
+  if (tool && !done) { tool.rotation.z = how == 'xao' && on ? Math.sin(t * 5) * .05 + bump * .2 * Math.sin(t * 14) : 0; tool.rotation.x = swirl * .22 * Math.sin(t * 12); tool.position.x = swirl * .2 * Math.cos(t * 12); if (how == 'xao' && cook.run || bump) stuff.forEach(m => { const j = Math.max(0, Math.sin(t * 5 + m.userData.r * .25)) ** 2 * (.45 + bump * 1.6); m.position.y = m.userData.h[1] + j * m.userData.sp; m.rotation.x += dt * 5 * j }); if (how == 'nau' && on) { stuff.forEach(m => m.position.y = m.userData.h[1] + Math.sin(t * 6 + m.userData.r) * .04); tool.userData.soup.position.y = .7 + Math.sin(t * 9) * .012 } }
+  coalM.color.setHSL(.055 + Math.sin(t * 3) * .012, 1, .55); steam.forEach(m => { const o = (t * .35 + m.userData.o) % 1, u = on || done; m.position.set(Math.sin(o * 5 + m.userData.o * 9) * .5, (done ? 2.5 : 2.6) + o * 2.2, done ? -.5 : 2.2); m.scale.setScalar(.5 + o * 1.2); m.material.opacity = u ? Math.sin(o * Math.PI) * (done ? .1 : .26) : 0 });
+});
