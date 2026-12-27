@@ -92,6 +92,8 @@ let crew = null; export function setCrew(on) { if (on && !crew) { crew = person(
 export const clearGuests = () => { leave(seat.now); leave(seat.next); seat.now = seat.next = null };
 
 const C0 = new T.Color('#fff'), C1 = new T.Color('#ffcf8e'), C2 = new T.Color('#4a2c1e'), v = new T.Vector3();
+// Tiếng xèo xèo khi xào, nướng, chiên và tiếng sôi khi nấu nước
+let siz = 0; ticks.push(dt => { if (!cook.run || cook.hold || (siz -= dt) > 0) return; if (DISH[cook.d]?.how == 'nau') { siz = .16; snd.note(170 + Math.random() * 200, .09, .035, 'sine', 0, 520) } else { siz = .2; snd.hiss(.32, .02 + Math.random() * .025, 4200 + Math.random() * 2200) } });
 ticks.push((dt, t) => {
   if (game.scene != 3) return; const b = calm ? 0 : Math.sin(t * 2.4);
   for (const p of [seat.now, seat.next]) if (p) { p.userData.tick(t + p.userData.off, b * .045, eye.yaw); if (p == seat.now && seat.party && !calm) p.position.y = SIT[1] + Math.abs(Math.sin(t * 6)) * .14 }

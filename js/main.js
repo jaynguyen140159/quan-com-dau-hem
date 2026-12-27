@@ -118,7 +118,7 @@ act1.branch = () => { const S = game.S, b = BRANCH[S.branch]; if (!b || S.money 
 /* ---------- trình đơn và lưu game ---------- */
 $('#menu').onclick = () => { if (!sheet.hidden) return; menu() };
 function menu() { const S = game.S; open(`<h2>Quán Cơm Đầu Hẻm</h2><p>${PLACE[S.tier].n}, ngày ${S.day}. Đánh giá ${S.rate.toFixed(1).replace('.', ',')} sao. ${S.level > 20 ? 'Đã qua hết 20 màn sơ chế' : `Màn sơ chế ${S.level} trên 20`}.${S.debt ? ` Còn nợ cô Sáu ${k(S.debt)}.` : ''}</p>${btn('back', 'Chơi tiếp', 'big')}<div class="duo">${btn('opt:sfx', `Âm thanh: ${S.sfx ? 'bật' : 'tắt'}`, 'soft')}${btn('opt:music', `Nhạc: ${S.music ? 'bật' : 'tắt'}`, 'soft')}</div>${btn('saves', 'Lưu game', 'soft')}${btn('title', 'Về màn hình đầu', 'link')}`) }
-act1.back = () => { close(); if (game.S.phase == 'sang') morning(); else if (game.S.phase == 'toi') evening(); else if (game.S.phase == 'bep' && !serving && !cook.run) cook.hold = 0 }; act1.opt = o => { game.S[o] = game.S[o] ? 0 : 1; snd.init(); save(); menu() };
+act1.back = () => { close(); if (game.S.phase == 'sang') morning(); else if (game.S.phase == 'toi') evening(); else if (game.S.phase == 'bep' && !serving && !cook.run) cook.hold = 0 }; act1.opt = o => { game.S[o] = game.S[o] ? 0 : 1; snd.init(); snd.music(); snd.play('good'); save(); menu() };
 let code = '', incoming = null; const brief = s => `<b>Ngày ${s.day}, ${k(s.money)}</b>, ${s.open.length} món`;
 act1.saves = async () => { const s = game.S || load(), o = older(); code = s ? await toCode(s) : ''; open(`<h2>Lưu game</h2>${s ? `<p>${saved ? 'Game tự lưu trên máy này.' : '<b>Trình duyệt đang chặn việc lưu, hãy chép mã trước khi thoát.</b>'} Muốn chơi tiếp ở máy khác thì mang mã theo. Đang có: ${brief(s)}.</p>${onWeb() ? btn('copyLink', 'Chép link chơi tiếp', 'big') + btn('copyCode', 'Chép mã lưu', 'soft') : btn('copyCode', 'Chép mã lưu', 'big')}` : ''}<h3>Mở quán từ máy khác</h3><label for="cd">Dán mã hoặc link vào đây</label><textarea id="cd" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>${btn('openCode', 'Mở quán này', 'soft')}${o ? btn('undo', `Lấy lại quán trước đó, ngày ${o.day}`, 'link') : ''}${btn(game.S ? 'menu' : 'title', 'Quay lại', 'link')}<p id="ms" role="status"></p>`) }; act1.menu = menu;
 const ms = t => { const m = $('#ms'); if (m) m.textContent = t };
@@ -146,5 +146,5 @@ go.addEventListener('pointerdown', e => { if (cook.run && game.S?.phase == 'bep'
 go.onclick = e => { if (game.S?.phase == 'cho') { snd.play('tap'); leaveMarket() } else if (game.S?.phase == 'bep' && e.detail == 0) onAct() };
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save() });
 
-window.TEST = { raid, dress, R, game, cook, prep, clock, trySwap, cellPx, idling, onBowl, onAct, act1, stalls, buy, hud, resume, seat, get serving() { return serving }, set pat(v) { pat = v } };
+window.TEST = { snd, raid, dress, R, game, cook, prep, clock, trySwap, cellPx, idling, onBowl, onAct, act1, stalls, buy, hud, resume, seat, get serving() { return serving }, set pat(v) { pat = v } };
 play(); $('#load').remove(); title(); hash();

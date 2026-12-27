@@ -13,14 +13,37 @@ export const tw = (d, f, e = io) => new Promise(ok => run.add({ t: 0, d, f, e, o
 export const pop = t => { const p = $('#pop'); p.textContent = t; p.className = ''; void p.offsetWidth; p.className = 'a' };
 
 /* ---------- âm thanh ---------- */
+const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5], BASS = [130.81, 196, 220, 196, 130.81, 174.61, 196, 130.81];
+const TUNE = ['2-343-2-', '1-232---', '0-123-4-', '3-2-1---', '2-345-43', '4-323---', '4-321-2-', '0---0-1-', '5-434-5-', '3-213---', '4-456-5-', '4-3-1-2-', '5-767-5-', '4-534---', '3-421-2-', '0-------'];
 export const snd = {
-  c: null, t: 0, i: 0, init() { if (!this.c) try { this.c = new (window.AudioContext || window.webkitAudioContext)() } catch { } if (this.c?.state == 'suspended') this.c.resume(); this.music() },
-  note(f, d = .15, v = .07, type = 'triangle', at = 0, to = f) { const c = this.c; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .05) },
-  hiss(d = .5, v = .05, f = 3200) { const c = this.c; if (!c || !game.S?.sfx) return; const n = c.sampleRate * d | 0, b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.value = v; s.connect(q).connect(g).connect(c.destination); s.start() },
+  c: null, t: 0, i: 0, next: 0, sfx: null, bgm: null, noise: null,
+  // iPhone chỉ cho mở tiếng khi nhấc ngón tay, nên gọi hàm này ở pointerup/touchend/click
+  init() {
+    if (!this.c) try {
+      const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), out = c.createDynamicsCompressor(), bus = v => { const g = c.createGain(); g.gain.value = v; g.connect(out); return g };
+      out.threshold.value = -14; out.ratio.value = 5; out.connect(c.destination); this.sfx = bus(7); this.bgm = bus(1.8);
+      const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), a = b.getChannelData(0); for (let n = 0; n < a.length; n++) a[n] = Math.random() * 2 - 1;
+    } catch { return }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch { } // vẫn nghe được khi iPhone gạt im lặng
+    if (this.c.state != 'running') this.c.resume().catch(() => { }); if (!this.t) this.music();
+  },
+  note(f, d = .2, v = .05, type = 'triangle', at = 0, to = 0, bus = this.sfx) { const c = this.c; if (!c || c.state != 'running' || bus == this.sfx && !game.S?.sfx) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(bus); o.start(t); o.stop(t + d + .03) },
+  hiss(d = .5, v = .05, f = 3200, at = 0, bus = this.sfx) { const c = this.c; if (!c || c.state != 'running' || bus == this.sfx && !game.S?.sfx) return; const t = c.currentTime + at, s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; q.type = 'bandpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(q).connect(g).connect(bus); s.start(t, Math.random() * .5); s.stop(t + d) },
   play(n, x = 0) { if (!game.S?.sfx) return; const p = (...a) => this.note(...a); ({ tap: () => p(520, .08, .05), buy: () => p(620, .13, .07, 'triangle', 0, 930), no: () => p(200, .16, .06, 'triangle', 0, 150), match: () => { p(380 + x * 90, .16, .07, 'triangle', 0, 560 + x * 120); p(760 + x * 90, .1, .03, 'sine', .05) }, sweep: () => p(300, .4, .06, 'sawtooth', 0, 1500), coin: () => { p(988, .1, .06); p(1319, .28, .06, 'triangle', .08) }, bell: () => { p(1175, .5, .04, 'sine'); p(1568, .5, .025, 'sine', .06) }, good: () => { p(660, .14, .06); p(990, .22, .06, 'triangle', .08) }, win: () => [523, 659, 784, 1047].forEach((f, i) => p(f, .3, .06, 'triangle', i * .1)), sad: () => { p(300, .2, .06); p(220, .3, .06, 'triangle', .15) } })[n]?.() },
-  music() { clearInterval(this.t); if (!game.S?.music || !this.c) return; const A = [[523, 659, 784, 880, 784, 659, 587, 523], [440, 523, 659, 784, 659, 523, 587, 659], [349, 440, 523, 659, 523, 440, 392, 440], [392, 494, 587, 698, 587, 494, 440, 392]]; this.t = setInterval(() => { if (document.hidden) return; const b = A[(this.i >> 3) % 4], n = this.i % 8; if (n % 4 == 0) this.note(b[0] / 4 * (n ? 1.5 : 1), .9, .035, 'sine'); if (n % 2 == 0 || Math.random() < .4) this.note(b[n], .5, .018); this.i++ }, 300) },
+  // Nhạc nền ngũ cung: gảy giai điệu, đệm và lắc nhẹ. Ban ngày rộn ràng, tối chậm lại, xe phường tới thì dồn dập
+  music() { clearInterval(this.t); this.t = 0; if (!game.S?.music || !this.c) return; this.next = 0; this.t = setInterval(() => this.beat(), 90) },
+  beat() {
+    const c = this.c; if (document.hidden || c.state != 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .06;
+    while (this.next < c.currentTime + .4) {
+      const S = game.S || {}, run = game.scene == 4, eve = S.phase == 'toi', n = this.i % 8, bar = (this.i >> 3) % 16, at = this.next - c.currentTime, up = run ? 1.189 : eve ? .749 : 1, p = (f, d, v, type, w = 0) => this.note(f * up, d, v, type, at + w, 0, this.bgm);
+      const m = TUNE[bar][n], root = BASS[bar % 8]; if (m != '-') { const f = SCALE[+m]; p(f, .55, .17); p(f * 2, .22, .05, 'sine') }
+      if (n % 4 == 0) { const f = root * (n ? 1.5 : 1); p(f, .5, .15); p(f * 2, .3, .06) } if (n % 4 == 2) { p(root * 4, .22, .045); p(root * 6, .22, .04, 'triangle', .015) }
+      if (!eve && (n % 2 || run)) this.hiss(.05, .05, 7000, at, this.bgm); this.i++; this.next += (run ? .15 : eve ? .34 : .25) * (n % 2 ? .92 : 1.08);
+    }
+  },
 };
-addEventListener('pointerdown', () => snd.init(), { passive: true }); addEventListener('keydown', () => snd.init());
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.init(), { passive: true, capture: true });
+document.addEventListener('visibilitychange', () => { const c = snd.c; if (c) (document.hidden ? c.suspend() : c.resume()).catch(() => { }) });
 
 /* ---------- cảnh ---------- */
 export let R; try { R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { $('#load').innerHTML = '<p>Máy này chưa mở được hình 3D. Bạn thử trình duyệt khác nhé.</p>'; throw Error('khong co WebGL') }
