@@ -29,13 +29,15 @@ export const DISH = {
 // Công thức theo đúng thứ tự: chữ là nguyên liệu cho vào, mảng là một bước canh lửa.
 // Bước: [chữ trên nút, kiểu, tốc độ, vùng xanh, lời nhắc]. Kiểu: len kim chạy một chiều, lac qua lại, rot giữ nút để đổ, cham chạm liên tục
 export const FLOW = {
-  comchien: ['tom', ['Đảo tôm', 'len', 27, [50, 70], 'Tôm ửng đỏ thì đảo'], 'trung', 'gao', ['Đảo cơm', 'len', 23, [52, 72], 'Cơm nóng đều thì đảo'], 'hanh', ['Múc ra đĩa', 'len', 21, [60, 80], 'Hành vừa thơm thì múc']],
-  comtam: ['thit', ['Trở mặt sườn', 'len', 21, [54, 74], 'Tới vùng xanh thì trở mặt'], 'gao', 'trung', 'cachua', ['Gắp sườn', 'len', 25, [62, 82], 'Sườn sắp chín, canh cho khéo']],
+  comchien: ['tom', ['Đảo tôm', 'len', 27, [50, 70], 'Tôm ửng đỏ thì đảo'], 'trung', ['Rán trứng', 'len', 30, [50, 70], 'Trứng se mặt thì đảo tơi'], 'gao', ['Đảo cơm', 'len', 23, [52, 72], 'Cơm nóng đều thì đảo'], 'hanh', ['Múc ra đĩa', 'len', 21, [60, 80], 'Hành vừa thơm thì múc']],
+  comtam: ['thit', ['Trở mặt sườn', 'len', 21, [54, 74], 'Tới vùng xanh thì trở mặt'], 'gao', 'trung', ['Rán trứng', 'len', 26, [56, 76], 'Lòng trắng giòn viền thì vớt trứng', 'pan'], 'cachua', ['Gắp sườn', 'len', 25, [62, 82], 'Sườn sắp chín, canh cho khéo']],
   buncha: ['thit', ['Trở mặt chả', 'len', 21, [54, 74], 'Tới vùng xanh thì trở mặt'], 'bun', 'rau', 'hanh', ['Gắp chả', 'len', 25, [62, 82], 'Chả xém cạnh thì gắp']],
-  pho: ['bun', 'gia', ['Nêm nước mắm', 'lac', 62, [40, 62], 'Dừng kim ở vùng xanh cho vừa mặn'], 'bo', ['Nhúng bò tái', 'len', 34, [48, 66], 'Bò tái nhanh lắm, canh kỹ nha'], 'hanh', ['Chan ra tô', 'len', 26, [66, 86], 'Nước sôi bùng lên rồi chan']],
+  pho: ['bun', ['Trụng bún', 'len', 36, [48, 68], 'Bún vừa mềm là được, đừng để nhão'], 'gia', ['Nêm nước mắm', 'lac', 62, [40, 62], 'Dừng kim ở vùng xanh cho vừa mặn'], 'bo', ['Nhúng bò tái', 'len', 34, [48, 66], 'Bò tái nhanh lắm, canh kỹ nha'], 'hanh', ['Chan ra tô', 'len', 26, [66, 86], 'Nước sôi bùng lên rồi chan']],
   banhxeo: ['gao', ['Láng bột đều', 'lac', 68, [44, 66], 'Dừng kim đúng lúc để bột phủ đều'], 'tom', 'gia', ['Đậy nắp', 'len', 28, [52, 72], 'Giá vừa héo thì mở nắp'], 'rau', ['Gập bánh', 'len', 23, [64, 82], 'Vỏ bánh giòn thì gập lại']],
   canhchua: ['ca', ['Nêm nước mắm', 'lac', 62, [40, 62], 'Dừng kim ở vùng xanh cho vừa mặn'], 'thom', 'cachua', ['Nêm đường', 'lac', 78, [52, 74], 'Thêm chút đường, coi chừng quá tay'], 'gia', ['Chan ra tô', 'len', 26, [66, 86], 'Nước sôi bùng lên rồi chan']],
 };
+// Đồ phải thái trước khi cho vào nồi. Thái một lần là đủ cho cả buổi; đã tự tay sơ chế thì khỏi làm lại
+export const CHOP = Object.fromEntries(Object.entries({ hanh: 'Xắt hành', cachua: 'Thái cà chua', thom: 'Cắt thơm', bo: 'Thái thịt bò', ca: 'Cắt khúc cá' }).map(([k, n]) => [k, [n, 'cham', 21, [99, 100], `${n} trước đã, chạm liên tục nha`, 'cut', k]]));
 // Nồi nấu sẵn đầu buổi. c: màu nước, l: mực nước lúc đầu, dry: nước cạn dần khi canh lửa
 export const BASE = {
   com: { n: 'Nấu cơm', c: '#eef3ee', l: .4, dry: 1, bad: 'cơm chưa ngon', s: [['Vo gạo', 'cham', 17, [99, 100], 'Chạm liên tục để vo gạo cho sạch'], ['Giữ để đổ nước', 'rot', 34, [56, 72], 'Giữ nút để đổ nước, tới vạch xanh thì thả tay'], ['Hạ lửa', 'len', 20, [54, 74], 'Cơm sôi, gần cạn nước thì hạ lửa'], ['Tắt bếp', 'len', 25, [66, 84], 'Hạt cơm nở đều thì tắt bếp']] },
@@ -109,7 +111,7 @@ export const GUESTS = [
 ];
 
 const newLog = () => ({ in: 0, out: 0, tip: 0, fine: 0, star: [], pre: 0 });
-export const newState = () => ({ v: 1, day: 1, phase: 'sang', money: 200, debt: 0, rate: 4, level: 1, prep: 0, base: {}, know: {}, open: ['comchien'], menu: ['comchien'], orders: [], at: 0, stock: {}, bag: {}, price: {}, tier: 0, sets: 3, raid: -1, staff: {}, auto: 1, branch: 0, up: { bao: 0, chao: 0, dao: 0, tu: 0, ghe: 0, bien: 0 }, ev: '', buff: '', fresh: 0, look: 0, happy: 0, log: newLog(), best: {}, done: 0, sfx: 1, music: 1 });
+export const newState = () => ({ v: 1, day: 1, phase: 'sang', money: 200, debt: 0, rate: 4, level: 1, prep: 0, base: {}, know: {}, cut: {}, open: ['comchien'], menu: ['comchien'], orders: [], at: 0, stock: {}, bag: {}, price: {}, tier: 0, sets: 3, raid: -1, staff: {}, auto: 1, branch: 0, up: { bao: 0, chao: 0, dao: 0, tu: 0, ghe: 0, bien: 0 }, ev: '', buff: '', fresh: 0, look: 0, happy: 0, log: newLog(), best: {}, done: 0, sfx: 1, music: 1 });
 
 /* ---- các phép tính dùng chung, không đụng tới hình ---- */
 export const evOf = s => EVENTS.find(e => e.id == s.ev);
@@ -138,7 +140,7 @@ export function closeDay(s, rnd = Math.random) { // trả tiền nhà, đồ th�
   const rent = rentOf(s), wage = wageOf(s), rot = {}, chain = Array.from({ length: s.branch }, () => Math.round((130 + rnd() * 130) * s.rate / 4.5 * (s.buff == 'tham' ? 1.5 : 1))); s.money += chain.reduce((a, b) => a + b, 0) - rent - wage; for (const k in s.stock) { if (k == 'gao') continue; const keep = Math.floor(s.stock[k] * [.5, .75, 1][s.up.tu]); if (keep < s.stock[k]) rot[k] = s.stock[k] - keep; s.stock[k] = keep }
   let back = 0, lend = 0; if (s.debt > 0 && s.money > 160) { back = Math.min(s.debt, s.money - 160, 60); s.debt -= back; s.money -= back } if (s.money < 110) { lend = 150 - s.money; s.debt += lend; s.money += lend } return { rent, wage, chain, rot, back, lend };
 }
-export function nextDay(s, rnd = Math.random) { s.day++; s.phase = 'sang'; s.ev = s.day > 2 && rnd() < .55 ? EVENTS[Math.floor(rnd() * EVENTS.length)].id : ''; s.log = newLog(); s.bag = {}; s.orders = []; s.at = 0; s.fresh = 0; s.base = {}; rollPrices(s, rnd) }
+export function nextDay(s, rnd = Math.random) { s.day++; s.phase = 'sang'; s.ev = s.day > 2 && rnd() < .55 ? EVENTS[Math.floor(rnd() * EVENTS.length)].id : ''; s.log = newLog(); s.bag = {}; s.orders = []; s.at = 0; s.fresh = 0; s.base = {}; s.cut = {}; rollPrices(s, rnd) }
 // Mục tiêu ghép 3 lấy từ những món vừa mua nhiều nhất
 export function prepPlan(s) {
   const [moves, nk, total, dirt, wood, ice] = levelOf(s.level), ks = Object.keys(s.bag).filter(k => s.bag[k] > 0).sort((a, b) => s.bag[b] - s.bag[a]).slice(0, 4), each = Math.round(total / Math.max(3, ks.length)), goal = Object.fromEntries(ks.map(k => [k, each]));

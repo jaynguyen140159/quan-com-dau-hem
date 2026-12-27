@@ -1,10 +1,10 @@
 // Điều khiển ván chơi: sáng → chợ → sơ chế → bếp → tối. Trạng thái nằm trong game.S và tự lưu.
 import { G, setSky, R, $, k, game, say, fly, night, tags, pop, snd, play, clock, ticks, wait } from './core.js';
-import { PLACE, BRANCH, STAFF, SET, canMove, meets, needList, wageOf, raidTime, confiscate, FOOD, STALLS, DISH, FLOW, BASE, HAND, skill, LEVELS, UP, NIGHT, GUESTS, newState, evOf, guestsOf, priceOf, has, needOf, rollPrices, planOrders, payFor, closeDay, nextDay, prepPlan } from './data.js';
+import { PLACE, BRANCH, STAFF, SET, canMove, meets, needList, wageOf, raidTime, confiscate, FOOD, STALLS, DISH, CHOP, BASE, HAND, skill, LEVELS, UP, NIGHT, GUESTS, newState, evOf, guestsOf, priceOf, has, needOf, rollPrices, planOrders, payFor, closeDay, nextDay, prepPlan } from './data.js';
 import { stalls, toBasket, fromBasket, clearBaskets } from './market.js';
 import { hand, openHand, closeHand, showBoard, skip, spots, ringAt, id as inHand } from './hand.js';
 import { board, prep, openPrep, addMoves, trySwap, cellPx, idling } from './prep.js';
-import { cook, setDish, setBase, want, tap, drop, act, stepOf, seat, callGuest, clearGuests, setCrew } from './kitchen.js';
+import { cook, setDish, begin, setBase, want, tap, drop, act, stepOf, seat, callGuest, clearGuests, setCrew } from './kitchen.js';
 import { setPlace, SKY } from './places.js';
 import { raid, setupRaid, startRaid } from './raid.js';
 import { store, load, older, stash, onWeb, toCode, fromCode } from './save.js';
@@ -57,9 +57,9 @@ let plan = null; const mkPlan = () => { const p = prepPlan(game.S); if (game.S.s
 function startPrep() { const S = game.S; S.phase = 'soche'; save(); way = ''; prep.on = 0; closeHand(); board.visible = false; showBoard(); if (game.scene != 2) fly(2); say(''); hud();
   open(`<h2>Sơ chế kiểu nào?</h2><div class="list"><button class="dish" data-a="byHand"><b>Tự tay làm</b><span>Tự cắt, rửa, bóc vỏ từng món vừa mua. Không bị thua, khéo tay thì đồ tươi hơn</span></button><button class="dish" data-a="byMatch"><b>Chơi ghép 3</b><span>Màn ${S.level}${S.level > 20 ? '' : ' trên 20'}. Ghép đủ nguyên liệu trước khi hết lượt</span></button></div>`) }
 act1.byMatch = () => { const S = game.S; way = 'match'; close(); closeHand(); board.visible = true; openPrep(plan = mkPlan(), S.up.dao); say(tip(S.level)); hud() };
-act1.byHand = () => { const S = game.S; way = 'hand'; close(); let l = Object.keys(S.bag).sort((a, b) => S.bag[b] - S.bag[a]).slice(0, 4); const na = S.staff.so && l.length > 1 ? l.pop() : 0; openHand(l, S.up.dao); if (na) say(`Bé Na làm giúp ${low(FOOD[na].n)}. ${HAND[l[0]][3]}`) };
+act1.byHand = () => { const S = game.S; way = 'hand'; close(); let l = Object.keys(S.bag).sort((a, b) => S.bag[b] - S.bag[a]).slice(0, 6); const cut = l.filter(i => HAND[i][0] == 'cat'); hand.cut = cut; const na = S.staff.so && l.length > 1 ? l.pop() : 0; openHand(l, S.up.dao); if (na) say(`Bé Na làm giúp ${low(FOOD[na].n)}. ${HAND[l[0]][3]}`) };
 let shown = ''; hand.change = () => { const i = inHand(), key = hand.i + i; if (hand.on && key != shown) say(HAND[i][3]); shown = hand.on ? key : ''; hud() };
-hand.end = async q => { const n = q >= .86 ? 3 : q >= .62 ? 2 : 1; shown = ''; await wait(.2); clean(n, n == 3 ? 'Tay nghề khéo thật' : 'Xong hết rồi') };
+hand.end = async q => { hand.cut.forEach(i => game.S.cut[i] = 1); const n = q >= .86 ? 3 : q >= .62 ? 2 : 1; shown = ''; await wait(.2); clean(n, n == 3 ? 'Tay nghề khéo thật' : 'Xong hết rồi') };
 function clean(n, h) { const S = game.S; S.fresh = n; S.prep++; finishPrep(); snd.play('win'); open(`<h2>${h}!</h2><div class="three" role="img" aria-label="${n} trên 3 sao">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><p>${['', 'Kịp giờ mở quán rồi.', 'Đồ còn tươi, khách sẽ thưởng thêm.', 'Đồ tươi rói, khách sẽ thưởng nhiều.'][n]}</p>${btn('toKitchen', 'Vào bếp', 'big')}`) }
 const tip = l => ({ 1: 'Kéo để đổi chỗ, ghép 3 món giống nhau là sơ chế xong', 2: 'Ghép 4 ra viên viền vàng: ghép nó là quét sạch cả hàng lẫn cột', 3: 'Ghép 5 ra hũ gia vị: đổi chỗ với món nào là gom hết món đó', 4: 'Ghép ngay trên vết bẩn để lau sạch', 8: 'Thùng gỗ chỉ vỡ khi ghép sát bên cạnh', 11: 'Đồ đông đá không kéo được, ghép trúng thì tan' })[l] || `Màn ${l}. Mang đồ tươi vào bếp nào`;
 let cutting = 0; prep.change = () => { if (cutting && !prep.cut) say(tip(game.S.level)); cutting = prep.cut; hud() };
@@ -86,27 +86,28 @@ async function baseAct() {
   const S = game.S, i = cook.base, n = cook.score.length, q = await act(); if (game.S != S || cook.base != i) return; if (q === null) { if (cook.score.length > n) say(stepOf()?.[4]); return }
   S.base[i] = q; save(); pop(q > .88 ? 'Nồi này ngon!' : q > .65 ? 'Dùng được' : 'Hơi hỏng rồi'); say(q > .65 ? 'Xong nồi nấu sẵn cho cả buổi' : `Chết rồi, ${BASE[i].bad}. Khách sẽ chấm điểm thấp hơn`); await wait(1.7); if (game.S == S && S.phase == 'bep') bases();
 }
+cook.cutDone = i => { game.S.cut[i] = 1; save() };
 cook.full = () => { cook.pour = 0; onAct() };
 async function guest() {
   const S = game.S; if (S.at >= total()) return shut(); if (!S.tier && S.at == S.raid) return police(); serving = 0; const i = S.look, want = S.orders[S.at], d = dish = has(S, want) ? want : S.menu.find(m => has(S, m)) || null, name = GUESTS[i % GUESTS.length].n, mine = S;
-  setDish(d || want); cook.hold = 1; cook.easy = S.up.chao * 3; cook.slow = S.buff == 'nghi' ? .85 : 1; pat = 1; tags(); say(`${name}: ${DISH[want].ask}`); hud(); await callGuest(i, S.at + 1 < total()); if (game.S != mine || S.phase != 'bep') return; if (sheet.hidden) cook.hold = 0;
+  setDish(d || want, helper() ? [] : Object.keys(CHOP).filter(i => !S.cut[i])); cook.hold = 1; cook.easy = S.up.chao * 3; cook.slow = S.buff == 'nghi' ? .85 : 1; pat = 1; tags(); say(`${name}: ${DISH[want].ask}`); hud(); await callGuest(i, S.at + 1 < total()); if (game.S != mine || S.phase != 'bep') return; if (sheet.hidden) cook.hold = 0;
   if (!d) { say(`${name}: Hết món rồi hả? Thôi để bữa khác`); seat.now.userData.mood(2); snd.play('sad'); S.log.star.push(2); S.rate = S.rate * .9 + .2; S.look++; S.at++; save(); await wait(1.8); if (game.S == mine && S.phase == 'bep') guest(); return }
-  if (d != want) say(`${name}: Hết ${low(DISH[want].n)} thì cho mình ${low(DISH[d].n)} cũng được`); serving = 1; hud(); if (!helper() && sheet.hidden) hint();
+  if (d != want) say(`${name}: Hết ${low(DISH[want].n)} thì cho mình ${low(DISH[d].n)} cũng được`); serving = 1; begin(); hud(); if (!helper() && sheet.hidden) hint();
 }
 // Hai lần đầu nấu món nào thì được nhắc từng bước, sau đó phải nhớ công thức
 const learn = () => (game.S.know[dish] || 0) < 2, hint = () => { const w = want(); if (stepOf() && cook.run) say(stepOf()[4]); else if (w && serving) say(learn() ? `Cho ${low(inName(w))} vào` : 'Món nào vào tiếp đây?') };
-act1.recipe = () => open(`<h2>${DISH[dish].n}</h2><ol class="steps">${FLOW[dish].map((x, i) => `<li class="${i < cook.i ? 'did' : i == cook.i ? 'now' : ''}">${Array.isArray(x) ? x[0] : `Cho ${low(inName(x))} vào`}</li>`).join('')}</ol>${btn('back', 'Nhớ rồi, nấu tiếp', 'big')}`);
+act1.recipe = () => open(`<h2>${DISH[dish].n}</h2><ol class="steps">${cook.flow.map((x, i) => `<li class="${i < cook.i ? 'did' : i == cook.i ? 'now' : ''}">${Array.isArray(x) ? x[0] : `Cho ${low(inName(x))} vào`}</li>`).join('')}</ol>${btn('back', 'Nhớ rồi, nấu tiếp', 'big')}`);
 let hitAt = 0, hitFor = '';
 cook.change = () => hud();
 async function onBowl(b) { if (!serving) return; const S = game.S, r = await drop(b); if (game.S != S) return; if (r) { pop('Sai thứ tự!'); say(`Chưa tới lượt ${low(inName(b.userData.id))}. Quên thì xem Công thức nhé`); hud() } else hint() }
 async function onAct() {
-  if (!cook.run) return; if (cook.base) return baseAct(); const S = game.S, miss = () => cook.miss, name = GUESTS[S.look % GUESTS.length].n, n = cook.score.length, q = await act(); if (q === null) { if (cook.score.length > n) hint(); return } if (game.S != S) return; serving = 0; const pre = S.base[DISH[dish].base] ?? 1; S.know[dish] = Math.min(99, (S.know[dish] || 0) + 1);
+  if (!cook.run) return; if (cook.base) return baseAct(); const S = game.S, miss = () => cook.miss, name = GUESTS[S.look % GUESTS.length].n, n = cook.score.length, q = await act(); if (q === null) { if (cook.score.length > n && !helper()) hint(); return } if (game.S != S) return; serving = 0; const pre = S.base[DISH[dish].base] ?? 1; S.know[dish] = Math.min(99, (S.know[dish] || 0) + 1);
   for (const x of DISH[dish].need) if (!--S.stock[x]) delete S.stock[x]; const r = payFor(S, dish, skill(q, miss(), pre), pat); S.money += r.pay + r.tip; S.log.in += r.pay; S.log.tip += r.tip; S.log.star.push(r.star); if (r.star > 3) S.happy++; S.rate = S.rate * .88 + r.star * .12; S.at++; S.look++; save();
   seat.now?.userData.mood(r.star >= 4 ? 1 : r.star <= 2 ? 2 : 0); seat.party = r.star >= 4; snd.play('coin'); pop('+' + k(r.pay + r.tip)); say(`${name}: ${r.star >= 4 ? DISH[dish].yum : r.star == 3 ? 'Cũng được, lần sau khéo tay hơn nha' : 'Hơi khó ăn đó chủ quán ơi'}${r.star < 4 && pre < .7 ? `, ${BASE[DISH[dish].base].bad}` : r.star < 4 && miss() > 1 ? ', vị cứ lộn xộn sao á' : ''}${r.tip ? ` (thưởng ${k(r.tip)})` : ''}`); tags(); hud();
   await wait(2.4); while (!sheet.hidden) await wait(.3); if (game.S == S && S.phase == 'bep') guest();
 }
 ticks.push(dt => { const S = game.S; if (serving && want() && !cook.hold && sheet.hidden && helper()) onBowl(cook.bowls.find(b => b.userData.id == want())); if (cook.run && !cook.base && !cook.hold && S?.staff.bc && S.auto && sheet.hidden) { const key = S.at + '/' + cook.i + '/' + cook.d; if (hitFor != key) { hitFor = key; hitAt = cook.zone[0] + Math.random() * (cook.zone[1] - cook.zone[0] + 5) } if (cook.pos >= hitAt) { hitFor = ''; onAct() } }
-  if (serving && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((62 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
+  if (serving && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((72 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
 
 /* ---------- tối ---------- */
 async function police() {
