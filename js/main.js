@@ -107,7 +107,7 @@ async function onAct() {
   await wait(2.4); while (!sheet.hidden) await wait(.3); if (game.S == S && S.phase == 'bep') guest();
 }
 ticks.push(dt => { const S = game.S; if (serving && want() && !cook.hold && sheet.hidden && helper()) onBowl(cook.bowls.find(b => b.userData.id == want())); if (cook.run && !cook.base && !cook.hold && S?.staff.bc && S.auto && sheet.hidden) { const key = S.at + '/' + cook.i + '/' + cook.d; if (hitFor != key) { hitFor = key; hitAt = cook.zone[0] + Math.random() * (cook.zone[1] - cook.zone[0] + 5) } if (cook.pos >= hitAt) { hitFor = ''; onAct() } }
-  if (serving && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((72 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
+  if (serving && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((105 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
 
 /* ---------- tối ---------- */
 async function police() {
