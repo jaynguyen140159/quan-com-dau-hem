@@ -4,9 +4,10 @@ import { ball, box, cyl, ring, lathe, mesh, matte, gloss, raw } from './models.j
 import { NX, NY, newBoard, findMoves, swap, chop, won, free } from './board.js';
 import { G, X, AT, tw, wait, back, ticks, calm, game, snd, pop, aim, touch, screenOf } from './core.js';
 
-const px = x => x - (NX - 1) / 2, py = y => y - (NY - 1) / 2, g = new T.Group(), SIZE = .86; G[2].add(g);
+export const board = new T.Group();
+const px = x => x - (NX - 1) / 2, py = y => y - (NY - 1) / 2, g = new T.Group(), SIZE = .86; G[2].add(board); board.add(g);
 { const p = [[box(7, 8, .5, .4), '#e0a05c', [0, 0, -.75]], [box(6.5, 7.5, .3, .3), '#c97f42', [0, 0, -.6]], [cyl(.22, .22, .7, 20), '#8f5229', [2.9, 4.35, -.7], [1.57, 0, 0]], [box(1.5, 1.1, .5, .35), '#e0a05c', [2.9, 4.2, -.75]]]; for (let x = 0; x < NX; x++) for (let y = 0; y < NY; y++) p.push([box(.95, .95, .14, .06), (x + y) % 2 ? '#fff0d2' : '#ffe2b3', [px(x), py(y), -.46]]); g.add(mesh(p));
-  g.add(mesh([[box(50, 40, .4, .1), '#5cc3b8', [0, 0, -1.25]], ...Array.from({ length: 60 }, (_, i) => [ball(.17, 12), i % 2 ? '#fff' : '#ffd84d', [(i % 10 - 4.5) * 3.4 + (i / 10 & 1) * 1.6, ((i / 10 | 0) - 2.5) * 2.7, -1.05], [0, 0, 0], [1, 1, .3]])], matte, false)) }
+  G[2].add(mesh([[box(50, 40, .4, .1), '#5cc3b8', [0, 0, -1.25]], ...Array.from({ length: 60 }, (_, i) => [ball(.17, 12), i % 2 ? '#fff' : '#ffd84d', [(i % 10 - 4.5) * 3.4 + (i / 10 & 1) * 1.6, ((i / 10 | 0) - 2.5) * 2.7, -1.05], [0, 0, 0], [1, 1, .3]])], matte, false)) }
 const goldG = mesh([[ring(.47, .055), '#ffc21a'], ...[0, 1, 2, 3].map(i => [ball(.09, 10), '#ffe27a', [Math.cos(i * 1.571) * .47, Math.sin(i * 1.571) * .47, .03]])], gloss).geometry;
 const jarG = mesh([[lathe([[0, -.46], [.36, -.46], [.42, -.36], [.42, .14], [.3, .26], [.3, .3]]), '#fff'], [cyl(.35, .35, .17, 24), '#f0452f', [0, .36, 0]], ...Array.from({ length: 12 }, (_, i) => [ball(.1, 10), ['#f0452f', '#ffc93c', '#58b947', '#3f8fd0'][i % 4], [-.24 + (i % 4) * .16, -.3 + (i / 4 | 0) * .18, .36 - Math.abs(i % 4 - 1.5) * .06], [0, 0, 0], [1, 1, .6]])], gloss).geometry;
 const woodG = mesh([[box(.86, .86, .5, .08), '#a8683a'], ...[-.28, 0, .28].map(y => [box(.8, .22, .1, .04), '#c98a52', [0, y, .24]]), ...[-.32, .32].map(x => [box(.14, .86, .1, .03), '#8f5229', [x, 0, .3]]), ...[[-.32, .3], [.32, .3], [-.32, -.3], [.32, -.3]].map(([x, y]) => [ball(.04, 8), '#ffd9a0', [x, y, .36]])]).geometry;

@@ -74,8 +74,8 @@ export function tags(list = []) { const box = $('#tags'); box.innerHTML = ''; ma
 const ray = new T.Raycaster(), P2 = new T.Vector2(); export const aim = e => { P2.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(P2, cam); return ray };
 export const touch = { down: null, move: null, up: null }; let dn = null; const cv = $('#c');
 cv.onpointerdown = e => { if (!e.isPrimary) return; try { cv.setPointerCapture(e.pointerId) } catch { } dn = { x: e.clientX, y: e.clientY, yaw: eye.yaw, pitch: eye.pitch }; if (game.scene == 2) touch.down?.(e) };
-cv.onpointermove = e => { if (!dn || !e.isPrimary) return; const x = e.clientX - dn.x, y = e.clientY - dn.y; if (game.scene == 2) touch.move?.(x, y); else { eye.yaw = Math.max(-.7, Math.min(.7, dn.yaw - x * .006)); eye.pitch = Math.max(-.3, Math.min(.45, dn.pitch + y * .004)) } };
-cv.onpointerup = e => { if (dn && game.scene != 2 && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 8) { aim(e); for (const m of marks) if (ray.intersectObject(m.o, true).length) { m.f(); break } } dn = null; touch.up?.() }; cv.onpointercancel = () => { dn = null; touch.up?.() };
+cv.onpointermove = e => { if (!dn || !e.isPrimary) return; const x = e.clientX - dn.x, y = e.clientY - dn.y; if (game.scene == 2) touch.move?.(x, y, e); else { eye.yaw = Math.max(-.7, Math.min(.7, dn.yaw - x * .006)); eye.pitch = Math.max(-.3, Math.min(.45, dn.pitch + y * .004)) } };
+cv.onpointerup = e => { if (dn && game.scene != 2 && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 8) { aim(e); for (const m of marks) if (ray.intersectObject(m.o, true).length) { m.f(); break } } dn = null; touch.up?.(e) }; cv.onpointercancel = () => { dn = null; touch.up?.() };
 
 /* ---------- vòng lặp ---------- */
 export const ticks = []; export const clock = { t: 0, k: 1 }; let last = 0, slow = 0, seen = 0;

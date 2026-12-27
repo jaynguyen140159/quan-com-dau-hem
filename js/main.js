@@ -1,9 +1,10 @@
 // Điều khiển ván chơi: sáng → chợ → sơ chế → bếp → tối. Trạng thái nằm trong game.S và tự lưu.
 import { G, setSky, R, $, k, game, say, fly, night, tags, pop, snd, play, clock, ticks, wait } from './core.js';
-import { PLACE, BRANCH, STAFF, SET, canMove, meets, needList, wageOf, raidTime, confiscate, FOOD, STALLS, DISH, STEPS, LEVELS, UP, NIGHT, GUESTS, newState, evOf, guestsOf, priceOf, has, needOf, rollPrices, planOrders, payFor, closeDay, nextDay, prepPlan } from './data.js';
+import { PLACE, BRANCH, STAFF, SET, canMove, meets, needList, wageOf, raidTime, confiscate, FOOD, STALLS, DISH, FLOW, BASE, HAND, skill, LEVELS, UP, NIGHT, GUESTS, newState, evOf, guestsOf, priceOf, has, needOf, rollPrices, planOrders, payFor, closeDay, nextDay, prepPlan } from './data.js';
 import { stalls, toBasket, fromBasket, clearBaskets } from './market.js';
-import { prep, openPrep, addMoves, trySwap, cellPx, idling } from './prep.js';
-import { cook, setDish, drop, act, stepOf, seat, callGuest, clearGuests, setCrew } from './kitchen.js';
+import { hand, openHand, closeHand, showBoard, skip, spots, ringAt, id as inHand } from './hand.js';
+import { board, prep, openPrep, addMoves, trySwap, cellPx, idling } from './prep.js';
+import { cook, setDish, setBase, want, tap, drop, act, stepOf, seat, callGuest, clearGuests, setCrew } from './kitchen.js';
 import { setPlace, SKY } from './places.js';
 import { raid, setupRaid, startRaid } from './raid.js';
 import { store, load, older, stash, onWeb, toCode, fromCode } from './save.js';
@@ -25,7 +26,7 @@ act1.resume = () => { game.S = load(); snd.music(); resume() };
 act1.fresh = () => { const s = load(); if (s && s.day > 1) return open(`<h2>Mở quán mới?</h2><p>Quán ngày ${s.day} sẽ được cất lại, vào Lưu game là lấy về được.</p>${btn('fresh2', 'Mở quán mới', 'big')}${btn('title', 'Thôi', 'soft')}`); act1.fresh2() };
 act1.fresh2 = () => { stash(load()); game.S = newState(); rollPrices(game.S); snd.music(); save(); resume() }; act1.title = title;
 const dress = () => { const S = game.S; setPlace(G[3], S.tier, S.sets); setSky(SKY[Math.min(2, S.tier)]); setCrew(S.tier && (S.staff.pv || S.staff.bep || S.staff.bc)) };
-function resume() { const S = game.S; close(); raid.on = 0; dress(); clearBaskets(); clearGuests(); last = []; warned = 0; night(0); ({ sang: morning, cho: market, soche: startPrep, bep: kitchen, toi: () => { fly(3, 1); night(1); evening() } })[S.phase](); hud() }
+function resume() { const S = game.S; close(); way = ''; closeHand(); cook.base = null; raid.on = 0; dress(); clearBaskets(); clearGuests(); last = []; warned = 0; night(0); ({ sang: morning, cho: market, soche: startPrep, bep: kitchen, toi: () => { fly(3, 1); night(1); evening() } })[S.phase](); hud() }
 
 /* ---------- sáng: chọn món ---------- */
 function morning() {
@@ -51,38 +52,61 @@ function leaveMarket() {
 }
 
 /* ---------- sơ chế ---------- */
+let way = ''; hand.pause = () => !sheet.hidden;
 let plan = null; const mkPlan = () => { const p = prepPlan(game.S); if (game.S.staff.so) p.moves += 4; return p };
-function startPrep() { const S = game.S; S.phase = 'soche'; save(); plan = mkPlan(); openPrep(plan, S.up.dao); fly(2); say(tip(S.level)); hud() }
+function startPrep() { const S = game.S; S.phase = 'soche'; save(); way = ''; prep.on = 0; closeHand(); board.visible = false; showBoard(); if (game.scene != 2) fly(2); say(''); hud();
+  open(`<h2>Sơ chế kiểu nào?</h2><div class="list"><button class="dish" data-a="byHand"><b>Tự tay làm</b><span>Tự cắt, rửa, bóc vỏ từng món vừa mua. Không bị thua, khéo tay thì đồ tươi hơn</span></button><button class="dish" data-a="byMatch"><b>Chơi ghép 3</b><span>Màn ${S.level}${S.level > 20 ? '' : ' trên 20'}. Ghép đủ nguyên liệu trước khi hết lượt</span></button></div>`) }
+act1.byMatch = () => { const S = game.S; way = 'match'; close(); closeHand(); board.visible = true; openPrep(plan = mkPlan(), S.up.dao); say(tip(S.level)); hud() };
+act1.byHand = () => { const S = game.S; way = 'hand'; close(); let l = Object.keys(S.bag).sort((a, b) => S.bag[b] - S.bag[a]).slice(0, 4); const na = S.staff.so && l.length > 1 ? l.pop() : 0; openHand(l, S.up.dao); if (na) say(`Bé Na làm giúp ${low(FOOD[na].n)}. ${HAND[l[0]][3]}`) };
+let shown = ''; hand.change = () => { const i = inHand(), key = hand.i + i; if (hand.on && key != shown) say(HAND[i][3]); shown = hand.on ? key : ''; hud() };
+hand.end = async q => { const n = q >= .86 ? 3 : q >= .62 ? 2 : 1; shown = ''; await wait(.2); clean(n, n == 3 ? 'Tay nghề khéo thật' : 'Xong hết rồi') };
+function clean(n, h) { const S = game.S; S.fresh = n; S.prep++; finishPrep(); snd.play('win'); open(`<h2>${h}!</h2><div class="three" role="img" aria-label="${n} trên 3 sao">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><p>${['', 'Kịp giờ mở quán rồi.', 'Đồ còn tươi, khách sẽ thưởng thêm.', 'Đồ tươi rói, khách sẽ thưởng nhiều.'][n]}</p>${btn('toKitchen', 'Vào bếp', 'big')}`) }
 const tip = l => ({ 1: 'Kéo để đổi chỗ, ghép 3 món giống nhau là sơ chế xong', 2: 'Ghép 4 ra viên viền vàng: ghép nó là quét sạch cả hàng lẫn cột', 3: 'Ghép 5 ra hũ gia vị: đổi chỗ với món nào là gom hết món đó', 4: 'Ghép ngay trên vết bẩn để lau sạch', 8: 'Thùng gỗ chỉ vỡ khi ghép sát bên cạnh', 11: 'Đồ đông đá không kéo được, ghép trúng thì tan' })[l] || `Màn ${l}. Mang đồ tươi vào bếp nào`;
 let cutting = 0; prep.change = () => { if (cutting && !prep.cut) say(tip(game.S.level)); cutting = prep.cut; hud() };
 prep.end = async win => {
   const S = game.S; await wait(.35); if (!win) { snd.play('sad'); return open(`<h2>Hết lượt rồi</h2><p>${Object.keys(plan.goal).filter(g => (prep.b.got[g] || 0) < plan.goal[g]).map(g => `${nameOf(g)} còn ${plan.goal[g] - (prep.b.got[g] || 0)}`).join(', ')}.</p>${btn('more', 'Thêm 5 lượt, 10k', 'big', `aria-disabled="${S.money < 10}"`)}${btn('again', 'Làm lại màn này', 'soft')}${btn('help', 'Nhờ cô Sáu làm nốt', 'link')}`) }
-  const r = prep.moves / prep.max, n = r >= .35 ? 3 : r >= .15 ? 2 : 1; S.fresh = n; if (S.level <= 20) S.best[S.level] = Math.max(S.best[S.level] || 0, n); S.level++; finishPrep(); snd.play('win'); open(`<h2>Sạch bong!</h2><div class="three" role="img" aria-label="${n} trên 3 sao">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div><p>${['', 'Kịp giờ mở quán rồi.', 'Đồ còn tươi, khách sẽ thưởng thêm.', 'Đồ tươi rói, khách sẽ thưởng nhiều.'][n]}</p>${btn('toKitchen', 'Vào bếp', 'big')}`);
+  const r = prep.moves / prep.max, n = r >= .35 ? 3 : r >= .15 ? 2 : 1; if (S.level <= 20) S.best[S.level] = Math.max(S.best[S.level] || 0, n); S.level++; clean(n, 'Sạch bong');
 };
 function finishPrep() { const S = game.S; for (const x in S.bag) S.stock[x] = (S.stock[x] || 0) + S.bag[x]; S.bag = {}; S.phase = 'bep'; save() }
 act1.more = () => { const S = game.S; S.money -= 10; S.log.out += 10; save(); close(); addMoves(5) }; act1.again = () => { close(); openPrep(plan = mkPlan(), game.S.up.dao); hud() }; act1.help = () => { game.S.fresh = 0; finishPrep(); close(); kitchen(); say('Cô Sáu làm nốt rồi, vào bếp thôi con') }; act1.toKitchen = () => { close(); kitchen() };
 const nameOf = g => ({ dirt: 'Vết bẩn', wood: 'Thùng gỗ' })[g] || FOOD[g].n;
 
 /* ---------- bếp ---------- */
+const inName = i => i == 'gao' ? DISH[dish].base == 'bot' ? 'Bột bánh xèo' : 'Cơm' : FOOD[i].n; // gạo đã nấu thành cơm hoặc pha thành bột
 let dish = null; const total = () => game.S.orders.length;
-function kitchen() { const S = game.S; S.phase = 'bep'; save(); clearBaskets(); dress(); if (game.scene != 3) fly(3); cook.easy = 0; guest() }
+function kitchen() { const S = game.S; S.phase = 'bep'; way = ''; closeHand(); save(); clearBaskets(); dress(); if (game.scene != 3) fly(3); bases() }
+const helper = () => { const S = game.S; return S.staff.bep || S.staff.bc && S.auto };
+// Nồi nấu sẵn cho cả buổi: mỗi loại nấu một lần trước khi khách tới
+function bases() {
+  const S = game.S, ids = S.at < total() ? [...new Set(S.menu.filter(d => has(S, d)).map(d => DISH[d].base))].filter(i => S.base[i] == null) : []; if (!ids.length) return guest();
+  if (helper()) { ids.forEach(i => S.base[i] = .95); save(); pop('Bếp nấu sẵn rồi!'); return guest() }
+  serving = 0; dish = null; cook.easy = S.up.chao * 3; cook.slow = S.buff == 'nghi' ? .85 : 1; clearGuests(); setBase(ids[0]); cook.hold = 0; say(stepOf()[4]); hud();
+}
+async function baseAct() {
+  const S = game.S, i = cook.base, n = cook.score.length, q = await act(); if (game.S != S || cook.base != i) return; if (q === null) { if (cook.score.length > n) say(stepOf()?.[4]); return }
+  S.base[i] = q; save(); pop(q > .88 ? 'Nồi này ngon!' : q > .65 ? 'Dùng được' : 'Hơi hỏng rồi'); say(q > .65 ? 'Xong nồi nấu sẵn cho cả buổi' : `Chết rồi, ${BASE[i].bad}. Khách sẽ chấm điểm thấp hơn`); await wait(1.7); if (game.S == S && S.phase == 'bep') bases();
+}
+cook.full = () => { cook.pour = 0; onAct() };
 async function guest() {
   const S = game.S; if (S.at >= total()) return shut(); if (!S.tier && S.at == S.raid) return police(); serving = 0; const i = S.look, want = S.orders[S.at], d = dish = has(S, want) ? want : S.menu.find(m => has(S, m)) || null, name = GUESTS[i % GUESTS.length].n, mine = S;
   setDish(d || want); cook.hold = 1; cook.easy = S.up.chao * 3; cook.slow = S.buff == 'nghi' ? .85 : 1; pat = 1; tags(); say(`${name}: ${DISH[want].ask}`); hud(); await callGuest(i, S.at + 1 < total()); if (game.S != mine || S.phase != 'bep') return; if (sheet.hidden) cook.hold = 0;
   if (!d) { say(`${name}: Hết món rồi hả? Thôi để bữa khác`); seat.now.userData.mood(2); snd.play('sad'); S.log.star.push(2); S.rate = S.rate * .9 + .2; S.look++; S.at++; save(); await wait(1.8); if (game.S == mine && S.phase == 'bep') guest(); return }
-  if (d != want) say(`${name}: Hết ${low(DISH[want].n)} thì cho mình ${low(DISH[d].n)} cũng được`); serving = 1; hud(); if (S.staff.bep || S.staff.bc && S.auto) for (const b of cook.bowls) { if (serving && cook.step < 0 && !b.userData.used) { await drop(b); if (game.S != mine) return } }
+  if (d != want) say(`${name}: Hết ${low(DISH[want].n)} thì cho mình ${low(DISH[d].n)} cũng được`); serving = 1; hud(); if (!helper() && sheet.hidden) hint();
 }
+// Hai lần đầu nấu món nào thì được nhắc từng bước, sau đó phải nhớ công thức
+const learn = () => (game.S.know[dish] || 0) < 2, hint = () => { const w = want(); if (stepOf() && cook.run) say(stepOf()[4]); else if (w && serving) say(learn() ? `Cho ${low(inName(w))} vào` : 'Món nào vào tiếp đây?') };
+act1.recipe = () => open(`<h2>${DISH[dish].n}</h2><ol class="steps">${FLOW[dish].map((x, i) => `<li class="${i < cook.i ? 'did' : i == cook.i ? 'now' : ''}">${Array.isArray(x) ? x[0] : `Cho ${low(inName(x))} vào`}</li>`).join('')}</ol>${btn('back', 'Nhớ rồi, nấu tiếp', 'big')}`);
 let hitAt = 0, hitFor = '';
 cook.change = () => hud();
-async function onBowl(b) { if (!serving) return; const r = await drop(b); if (r) say(r); else if (cook.step == 0 && !cook.score.length) say(stepOf()[4]) }
+async function onBowl(b) { if (!serving) return; const S = game.S, r = await drop(b); if (game.S != S) return; if (r) { pop('Sai thứ tự!'); say(`Chưa tới lượt ${low(inName(b.userData.id))}. Quên thì xem Công thức nhé`); hud() } else hint() }
 async function onAct() {
-  if (!cook.run) return; const S = game.S, name = GUESTS[S.look % GUESTS.length].n, n = cook.score.length, q = await act(); if (q === null) { if (cook.score.length > n) say(stepOf()?.[4]); return } if (game.S != S) return; serving = 0;
-  for (const x of DISH[dish].need) if (!--S.stock[x]) delete S.stock[x]; const r = payFor(S, dish, q, pat); S.money += r.pay + r.tip; S.log.in += r.pay; S.log.tip += r.tip; S.log.star.push(r.star); if (r.star > 3) S.happy++; S.rate = S.rate * .88 + r.star * .12; S.at++; S.look++; save();
-  seat.now?.userData.mood(r.star >= 4 ? 1 : r.star <= 2 ? 2 : 0); seat.party = r.star >= 4; snd.play('coin'); pop('+' + k(r.pay + r.tip)); say(`${name}: ${r.star >= 4 ? DISH[dish].yum : r.star == 3 ? 'Cũng được, lần sau khéo tay hơn nha' : 'Hơi khó ăn đó chủ quán ơi'}${r.tip ? ` (thưởng ${k(r.tip)})` : ''}`); tags(); hud();
+  if (!cook.run) return; if (cook.base) return baseAct(); const S = game.S, miss = () => cook.miss, name = GUESTS[S.look % GUESTS.length].n, n = cook.score.length, q = await act(); if (q === null) { if (cook.score.length > n) hint(); return } if (game.S != S) return; serving = 0; const pre = S.base[DISH[dish].base] ?? 1; S.know[dish] = Math.min(99, (S.know[dish] || 0) + 1);
+  for (const x of DISH[dish].need) if (!--S.stock[x]) delete S.stock[x]; const r = payFor(S, dish, skill(q, miss(), pre), pat); S.money += r.pay + r.tip; S.log.in += r.pay; S.log.tip += r.tip; S.log.star.push(r.star); if (r.star > 3) S.happy++; S.rate = S.rate * .88 + r.star * .12; S.at++; S.look++; save();
+  seat.now?.userData.mood(r.star >= 4 ? 1 : r.star <= 2 ? 2 : 0); seat.party = r.star >= 4; snd.play('coin'); pop('+' + k(r.pay + r.tip)); say(`${name}: ${r.star >= 4 ? DISH[dish].yum : r.star == 3 ? 'Cũng được, lần sau khéo tay hơn nha' : 'Hơi khó ăn đó chủ quán ơi'}${r.star < 4 && pre < .7 ? `, ${BASE[DISH[dish].base].bad}` : r.star < 4 && miss() > 1 ? ', vị cứ lộn xộn sao á' : ''}${r.tip ? ` (thưởng ${k(r.tip)})` : ''}`); tags(); hud();
   await wait(2.4); while (!sheet.hidden) await wait(.3); if (game.S == S && S.phase == 'bep') guest();
 }
-ticks.push(dt => { const S = game.S; if (cook.run && !cook.hold && S?.staff.bc && S.auto && sheet.hidden) { const key = S.at + '/' + cook.step + '/' + cook.d; if (hitFor != key) { hitFor = key; hitAt = cook.zone[0] + Math.random() * (cook.zone[1] - cook.zone[0] + 5) } if (cook.pos >= hitAt) { hitFor = ''; onAct() } }
-  if (serving && cook.step < 9 && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((48 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
+ticks.push(dt => { const S = game.S; if (serving && want() && !cook.hold && sheet.hidden && helper()) onBowl(cook.bowls.find(b => b.userData.id == want())); if (cook.run && !cook.base && !cook.hold && S?.staff.bc && S.auto && sheet.hidden) { const key = S.at + '/' + cook.i + '/' + cook.d; if (hitFor != key) { hitFor = key; hitAt = cook.zone[0] + Math.random() * (cook.zone[1] - cook.zone[0] + 5) } if (cook.pos >= hitAt) { hitFor = ''; onAct() } }
+  if (serving && !cook.hold && sheet.hidden) { pat = Math.max(0, pat - dt / ((62 + S.up.ghe * 14) * (S.staff.pv ? 1.5 : 1) * (evOf(S)?.pat || 1))); $('#pat i').style.width = pat * 100 + '%'; $('#pat').className = pat < .3 ? 'low' : ''; if (!pat && !cook.score.length && seat.now) seat.now.userData.mood(2) } if (cook.run) $('#heat i').style.left = cook.pos + '%' });
 
 /* ---------- tối ---------- */
 async function police() {
@@ -118,7 +142,7 @@ act1.branch = () => { const S = game.S, b = BRANCH[S.branch]; if (!b || S.money 
 /* ---------- trình đơn và lưu game ---------- */
 $('#menu').onclick = () => { if (!sheet.hidden) return; menu() };
 function menu() { const S = game.S; open(`<h2>Quán Cơm Đầu Hẻm</h2><p>${PLACE[S.tier].n}, ngày ${S.day}. Đánh giá ${S.rate.toFixed(1).replace('.', ',')} sao. ${S.level > 20 ? 'Đã qua hết 20 màn sơ chế' : `Màn sơ chế ${S.level} trên 20`}.${S.debt ? ` Còn nợ cô Sáu ${k(S.debt)}.` : ''}</p>${btn('back', 'Chơi tiếp', 'big')}<div class="duo">${btn('opt:sfx', `Âm thanh: ${S.sfx ? 'bật' : 'tắt'}`, 'soft')}${btn('opt:music', `Nhạc: ${S.music ? 'bật' : 'tắt'}`, 'soft')}</div>${btn('saves', 'Lưu game', 'soft')}${btn('title', 'Về màn hình đầu', 'link')}`) }
-act1.back = () => { close(); if (game.S.phase == 'sang') morning(); else if (game.S.phase == 'toi') evening(); else if (game.S.phase == 'bep' && !serving && !cook.run) cook.hold = 0 }; act1.opt = o => { game.S[o] = game.S[o] ? 0 : 1; snd.init(); snd.music(); snd.play('good'); save(); menu() };
+act1.back = () => { close(); if (game.S.phase == 'sang') morning(); else if (game.S.phase == 'toi') evening(); else if (game.S.phase == 'soche' && !way) startPrep(); else if (game.S.phase == 'bep') hint() }; act1.opt = o => { game.S[o] = game.S[o] ? 0 : 1; snd.init(); snd.music(); snd.play('good'); save(); menu() };
 let code = '', incoming = null; const brief = s => `<b>Ngày ${s.day}, ${k(s.money)}</b>, ${s.open.length} món`;
 act1.saves = async () => { const s = game.S || load(), o = older(); code = s ? await toCode(s) : ''; open(`<h2>Lưu game</h2>${s ? `<p>${saved ? 'Game tự lưu trên máy này.' : '<b>Trình duyệt đang chặn việc lưu, hãy chép mã trước khi thoát.</b>'} Muốn chơi tiếp ở máy khác thì mang mã theo. Đang có: ${brief(s)}.</p>${onWeb() ? btn('copyLink', 'Chép link chơi tiếp', 'big') + btn('copyCode', 'Chép mã lưu', 'soft') : btn('copyCode', 'Chép mã lưu', 'big')}` : ''}<h3>Mở quán từ máy khác</h3><label for="cd">Dán mã hoặc link vào đây</label><textarea id="cd" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>${btn('openCode', 'Mở quán này', 'soft')}${o ? btn('undo', `Lấy lại quán trước đó, ngày ${o.day}`, 'link') : ''}${btn(game.S ? 'menu' : 'title', 'Quay lại', 'link')}<p id="ms" role="status"></p>`) }; act1.menu = menu;
 const ms = t => { const m = $('#ms'); if (m) m.textContent = t };
@@ -136,15 +160,17 @@ function hud() {
   if (S.phase == 'cho') {
     const need = needOf(S); h = ['Sạp rau', 'Sạp thịt cá'].map((n, i) => { const l = lack(i).length; return `<button data-stall="${i}" aria-pressed="${game.scene == i}">${n}${l ? `<i>${l}</i>` : ''}</button>` }).join('') + (S.staff.cho && lack(0).length + lack(1).length ? '<button data-auto="1">Nhờ anh Tư mua</button>' : '') + (last.length ? '<button data-undo="1">Trả lại</button>' : ''); t = 'Xách giỏ về'; off = lack(0).length + lack(1).length > 0;
     tags(stalls[game.scene]?.crates.map(c => { const i = c.userData.id, h = (S.stock[i] || 0) + (S.bag[i] || 0), n = need[i] || 0; return { o: c, p: [0, -.12, .95], cls: n > h ? 'need' : n ? 'ok' : '', html: `<b>${FOOD[i].n}</b>3 phần, ${k(S.price[i])}${n || h ? `<i>${n ? `${h}/${n}` : h}</i>` : ''}`, f: () => buy(c) } }));
-  } else if (S.phase == 'soche') { h = `<span class="mv"><b>${prep.moves}</b> lượt</span>` + Object.keys(prep.goal).map(g => { const a = Math.min(prep.goal[g], prep.b?.got[g] || 0); return `<span class="${a >= prep.goal[g] ? 'ok' : ''}">${nameOf(g)} ${a}/${prep.goal[g]}</span>` }).join('') + (prep.knife > 0 && prep.on ? `<button data-knife="1" aria-pressed="${!!prep.cut}">Dao bén ×${prep.knife}</button>` : ''); go.hidden = true; tags() }
+  } else if (S.phase == 'soche' && way != 'match') { h = way && hand.items.length ? `<span class="mv">Món ${Math.min(hand.items.length, hand.i + 1)}/${hand.items.length}</span>${hand.on ? `<span>${FOOD[inHand()].n}</span><span>Còn ${hand.left}</span>` : ''}` : ''; go.hidden = !(way && hand.on); t = 'Để vậy, làm món kế'; tags() }
+  else if (S.phase == 'soche') { h = `<span class="mv"><b>${prep.moves}</b> lượt</span>` + Object.keys(prep.goal).map(g => { const a = Math.min(prep.goal[g], prep.b?.got[g] || 0); return `<span class="${a >= prep.goal[g] ? 'ok' : ''}">${nameOf(g)} ${a}/${prep.goal[g]}</span>` }).join('') + (prep.knife > 0 && prep.on ? `<button data-knife="1" aria-pressed="${!!prep.cut}">Dao bén ×${prep.knife}</button>` : ''); go.hidden = true; tags() }
   else if (S.phase == 'bep' && game.scene == 4) { $('#heat').hidden = true; $('#pat').hidden = false; $('#pat').style.visibility = raid.on ? '' : 'hidden'; $('#pat').className = 'low'; go.hidden = true; h = raid.on ? '<span class="mv">Dọn hết trước khi xe tới!</span>' : ''; if (!raid.on) tags() }
-  else if (S.phase == 'bep') { const s = stepOf(); h = `<span>Khách ${Math.min(total(), S.at + 1)}/${total()}</span>${dish ? `<span>${DISH[dish].n}</span>` : ''}${S.staff.bc ? `<button data-chef="1" aria-pressed="${!!S.auto}">Phong nấu: ${S.auto ? 'bật' : 'tắt'}</button>` : ''}`; t = cook.run ? s[0] : cook.left > 0 && serving ? 'Chạm từng tô để cho vào nấu' : 'Đợi chút nhé'; off = !cook.run; if (cook.run) $('#heat').style.background = `linear-gradient(90deg,#ffd84d ${cook.zone[0]}%,#38c274 ${cook.zone[0]}% ${cook.zone[1]}%,#4a2430 ${cook.zone[1]}%)`; tags(serving && cook.step < 0 ? cook.bowls.filter(b => !b.userData.used).map(b => ({ o: b, p: b.position.z < 2 ? [0, 1.15, 0] : [0, -.12, .8], html: `<b>${FOOD[b.userData.id].n}</b>`, f: () => onBowl(b) })) : []) } else tags();
-  if (info.innerHTML != h) info.innerHTML = h; go.textContent = t; go.setAttribute('aria-disabled', !!off);
+  else if (S.phase == 'bep') { const s = stepOf(); const w = want(), ks = cook.flow.filter(Array.isArray); h = cook.base ? `<span class="mv">${BASE[cook.base].n}</span><span>Bước ${Math.max(1, Math.min(ks.length, cook.step + 1))}/${ks.length}</span>` : `<span>Khách ${Math.min(total(), S.at + 1)}/${total()}</span>${dish ? `<span>${DISH[dish].n}</span>${helper() ? '' : '<button data-recipe="1">Công thức</button>'}` : ''}${S.staff.bc ? `<button data-chef="1" aria-pressed="${!!S.auto}">Phong nấu: ${S.auto ? 'bật' : 'tắt'}</button>` : ''}`; t = cook.run ? s[0] : w && serving ? helper() ? 'Phụ bếp đang cho đồ vào' : learn() ? `Chạm tô ${low(inName(w))}` : 'Chạm tô cần cho vào' : 'Đợi chút nhé'; off = !cook.run; if (cook.run) $('#heat').style.background = s[1] == 'cham' ? '#c9f0d6' : `linear-gradient(90deg,#ffd84d ${cook.zone[0]}%,#38c274 ${cook.zone[0]}% ${cook.zone[1]}%,#4a2430 ${cook.zone[1]}%)`; tags(serving && w && !helper() ? cook.bowls.filter(b => !b.userData.used).map(b => ({ o: b, p: b.position.z < 2 ? [0, 1.15, 0] : [0, -.12, .8], cls: learn() && b.userData.id == w ? 'need' : '', html: `<b>${inName(b.userData.id)}</b>`, f: () => onBowl(b) })) : []) } else tags();
+  if (info.innerHTML != h) info.innerHTML = h; go.textContent = t; go.setAttribute('aria-disabled', !!off); go.className = S.phase == 'soche' ? 'soft' : '';
 }
-$('#info').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.play('tap'); if (b.dataset.stall) { if (+b.dataset.stall != game.scene) { fly(+b.dataset.stall); hud() } } else if (b.dataset.undo) undoBuy(); else if (b.dataset.auto) autoBuy(); else if (b.dataset.chef) { game.S.auto = game.S.auto ? 0 : 1; save(); hud() } else if (b.dataset.knife) { cutting = prep.cut = prep.cut ? 0 : 1; say(prep.cut ? 'Chạm ô muốn bổ bỏ' : tip(game.S.level)); hud() } };
-go.addEventListener('pointerdown', e => { if (cook.run && game.S?.phase == 'bep') { e.preventDefault(); snd.init(); onAct() } }); // chấm đúng lúc vừa chạm
-go.onclick = e => { if (game.S?.phase == 'cho') { snd.play('tap'); leaveMarket() } else if (game.S?.phase == 'bep' && e.detail == 0) onAct() };
+$('#info').onclick = e => { const b = e.target.closest('button'); if (!b) return; snd.play('tap'); if (b.dataset.stall) { if (+b.dataset.stall != game.scene) { fly(+b.dataset.stall); hud() } } else if (b.dataset.undo) undoBuy(); else if (b.dataset.auto) autoBuy(); else if (b.dataset.recipe) act1.recipe(); else if (b.dataset.chef) { game.S.auto = game.S.auto ? 0 : 1; save(); hud() } else if (b.dataset.knife) { cutting = prep.cut = prep.cut ? 0 : 1; say(prep.cut ? 'Chạm ô muốn bổ bỏ' : tip(game.S.level)); hud() } };
+go.addEventListener('pointerdown', e => { if (cook.run && game.S?.phase == 'bep') { e.preventDefault(); const s = stepOf()[1]; if (s == 'rot') cook.pour = 1; else if (s == 'cham') { if (tap()) onAct() } else onAct() } });
+const drip = () => { if (cook.pour) { cook.pour = 0; if (cook.run && cook.pos > 3) onAct() } }; addEventListener('pointerup', drip); addEventListener('pointercancel', drip); addEventListener('blur', drip); go.oncontextmenu = e => e.preventDefault(); // chấm đúng lúc vừa chạm
+go.onclick = e => { if (game.S?.phase == 'cho') { snd.play('tap'); leaveMarket() } else if (game.S?.phase == 'soche') skip(); else if (game.S?.phase == 'bep' && e.detail == 0 && cook.run) { const s = stepOf()[1]; if (s == 'rot') cook.pour ? drip() : cook.pour = 1; else if (s == 'cham') { if (tap()) onAct() } else onAct() } };
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save() });
 
-window.TEST = { snd, raid, dress, R, game, cook, prep, clock, trySwap, cellPx, idling, onBowl, onAct, act1, stalls, buy, hud, resume, seat, get serving() { return serving }, set pat(v) { pat = v } };
+window.TEST = { hand, spots, ringAt, skip, want, tap, stepOf, snd, raid, dress, R, game, cook, prep, clock, trySwap, cellPx, idling, onBowl, onAct, act1, stalls, buy, hud, resume, seat, get serving() { return serving }, set pat(v) { pat = v } };
 play(); $('#load').remove(); title(); hash();
