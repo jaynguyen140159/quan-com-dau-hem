@@ -46,7 +46,7 @@ for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 document.addEventListener('visibilitychange', () => { const c = snd.c; if (c) (document.hidden ? c.suspend() : c.resume()).catch(() => { }) });
 
 /* ---------- cảnh ---------- */
-export let R; try { R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch { $('#load').innerHTML = '<p>Máy này chưa mở được hình 3D. Bạn thử trình duyệt khác nhé.</p>'; throw Error('khong co WebGL') }
+export let R; try { R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' }) } catch { $('#load').innerHTML = '<p>Máy này chưa mở được hình 3D. Bạn thử trình duyệt khác nhé.</p>'; throw Error('khong co WebGL') }
 let dpr = Math.min(devicePixelRatio, 2); R.setPixelRatio(dpr); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NeutralToneMapping; R.toneMappingExposure = 1.02;
 export const X = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .5, 140); X.environment = new T.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; X.environmentIntensity = .55;
 const sky = new T.HemisphereLight('#fff6e0', '#ffb8a0', .9), sun = new T.DirectionalLight('#fff0d0', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.normalBias = .04; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 11, bottom: -9, near: 1, far: 50 }); X.add(sky, sun, sun.target);

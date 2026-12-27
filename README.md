@@ -7,7 +7,7 @@ Bật GitHub Pages (**Settings → Pages → Deploy from a branch → main → /
 
 ## Cấu trúc
 - `js/data.js`: món, giá, 20 màn, nâng cấp, sự kiện (chỉnh game ở đây)
-- `js/hand.js`: tự tay sơ chế; `js/board.js`: luật ghép 3; `js/prep.js`: phần hình ghép 3
+- `js/hand.js`: tự tay sơ chế; `js/cut.js`: dao thớt; `js/uop.js`: ướp gia vị; `js/board.js`: luật ghép 3; `js/prep.js`: phần hình ghép 3
 - `js/places.js`, `js/raid.js`: mặt bằng và màn xe phường
 - `js/market.js`, `js/kitchen.js`: chợ và bếp; `js/models.js`: mô hình 3D
 - `js/main.js`: vòng chơi và giao diện; `js/save.js`: lưu game
